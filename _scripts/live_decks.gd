@@ -10,13 +10,13 @@ extends Node
 #	- Cards and NPCs this exe doesn't have are skipped, so older exes can read newer files.
 #	- In the Godot editor the lists of npc_decks.gd are always used, so changes can be tested right away.
 
-const URL : String = "https://raw.githubusercontent.com/leonardo-d-c/permitted-memories-mod/main/live/npc_decks.dat"
+const URL : String = "https://raw.githubusercontent.com/vbrenntz/permitted-memories-mod/main/live/npc_decks.dat"
 const SAVED_FILE : String = "user://npc_decks.dat"
 
 #These three are filled in by deck_publisher.html, don't edit them by hand
 const PUBLIC_KEY : String = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAo2TZVbBlar7S3v+WMUsAiIqpo8nz3LNhpXOOO24E/VsxCa01aYAJQ870RVYMJVFaYMtOTg0Apx2DGsWlD5N8O0v+5QQhFWblhlfSrcJJMdUVZqHSR6QBwID0yG5mfmoICjNz+ugrxvJTbNcKO9HZmQMBmSgzGkNPxi/N2gYnSuSmKYkBPfcmgeZ/lAP3sOvibPb5LXf7ZhlRlj3ODu5B9SynDEjHEzLJ6tMJluTIdLetVuAWJnKid/2V/c7u6cHq8hkAYANnxUV7eUSl8p0nVu5egfDGxrMw4tK2tEZMp7hvr5yx04BsTLn8aBaB9GImai/1kMxFEFK7A2a73sGwVwIDAQAB"
-const BUILT_IN_REVISION : int = 1798390736
-const BUILT_IN_HASH : String = "fd1359413fc7aad941bf8a7e3e4bc9cfb8c08238f621842081ec54f262bebdb0"
+const BUILT_IN_REVISION : int = 1798399205
+const BUILT_IN_HASH : String = "f7407c984c3ec1d6fa7cf91d91ab1fb6161c5ce93883aad5c449c41a20d957de"
 
 #File: MAGIC, signature of everything after it, IV, AES-256-CBC of {"revision" : int, "decks" : list_of_decks}
 const MAGIC : String = "PMDECKS1"
