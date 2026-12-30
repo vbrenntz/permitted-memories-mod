@@ -26,7 +26,7 @@ func update_card_information(card_id : String, variant : String = ""):
 	this_card_variant = variant
 	
 	#The only basic ones are setting the card Artwork and Attribute
-	$z_indexer/card_design/artwork.texture = load("res://_resources/_card_artwork/" + card_id + ".png")
+	$z_indexer/card_design/artwork.texture = CardSorter.get_artwork(card_id)
 	#$summon_controls/faceup_summon/artwork.texture = load("res://_resources/_card_artwork/" + card_id + ".png")
 	$z_indexer/card_design/attribute.texture = load("res://_resources/_attributes/" + this_card.attribute + ".png")
 	

@@ -1,6 +1,6 @@
 extends Node
 
-#NPC decks and drop lists that can change without a new exe.
+#NPC decks and drop lists that can change without a new exe. The same file also brings new cards, see live_cards.gd.
 #
 #npc_decks.gd is still where the lists are edited. tools/deck_publisher.html turns them into an encrypted
 #and signed file (live/npc_decks.dat). Once that file is pushed to GitHub, every exe downloads it when it opens.
@@ -18,7 +18,8 @@ const PUBLIC_KEY : String = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAo2TZVbB
 const BUILT_IN_REVISION : int = 1798399294
 const BUILT_IN_HASH : String = "fd1359413fc7aad941bf8a7e3e4bc9cfb8c08238f621842081ec54f262bebdb0"
 
-#File: MAGIC, signature of everything after it, IV, AES-256-CBC of {"revision" : int, "decks" : list_of_decks}
+#File: MAGIC, signature of everything after it, IV, AES-256-CBC of {"revision" : int, "decks" : list_of_decks,
+#"cards" : {ID : entry of card_list.gd + "art" : SHA-256 of its artwork}, "pool" : new cards in general_card_pool}
 const MAGIC : String = "PMDECKS1"
 const SIGNATURE_SIZE : int = 256
 const IV_SIZE : int = 16
@@ -37,6 +38,7 @@ func _ready():
 	if saved_file.open(SAVED_FILE, File.READ) == OK:
 		live_file = read_live_file(saved_file.get_buffer(int(min(saved_file.get_len(), MAX_FILE_SIZE))))
 		saved_file.close()
+		add_new_cards()
 	
 	var request = HTTPRequest.new()
 	request.timeout = 15
@@ -46,8 +48,21 @@ func _ready():
 	if request.request(URL) != OK:
 		request.queue_free()
 
+#An exe already has every card published before it was built, maybe with changes that weren't published yet
+func add_new_cards():
+	if live_file.get("revision", 0) > BUILT_IN_REVISION:
+		LiveCards.add_cards(live_file)
+
+func is_intro_on_screen() -> bool:
+	var scene = get_tree().current_scene
+	return scene == null or scene.filename == ProjectSettings.get_setting("application/run/main_scene")
+
 func _on_download_completed(result, response_code, _headers, body, request):
 	request.queue_free()
+	use_downloaded_file(result, response_code, body)
+	LiveCards.download_missing_artworks()
+
+func use_downloaded_file(result, response_code, body):
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
 		print("NPC decks: couldn't download the latest file (result ", result, ", code ", response_code, ")")
 		return
@@ -62,9 +77,12 @@ func _on_download_completed(result, response_code, _headers, body, request):
 		saved_file.close()
 	
 	#If the lists were already used, changing them now could give drops that weren't on the list shown before
-	#the duel. The new file is saved, so it's used the next time the game opens.
+	#the duel. The new file is saved, so it's used the next time the game opens. The same goes for the cards,
+	#which are in use from the main menu on (the lists skip the cards that aren't here yet).
 	if decks_in_use.empty():
 		live_file = downloaded
+		if is_intro_on_screen():
+			add_new_cards()
 
 #Called by npc_decks.gd with the lists inside the exe. Returns the ones to use
 func get_decks(built_in : Dictionary) -> Dictionary:
@@ -146,4 +164,5 @@ func read_live_file(bytes : PoolByteArray) -> Dictionary:
 	if parsed.error != OK or not parsed.result is Dictionary or not parsed.result.get("decks") is Dictionary:
 		print("NPC decks: couldn't read the file, ignored")
 		return {}
-	return {"revision" : int(parsed.result.get("revision", 0)), "decks" : parsed.result.decks}
+	parsed.result.revision = int(parsed.result.get("revision", 0))
+	return parsed.result

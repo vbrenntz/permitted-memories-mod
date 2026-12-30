@@ -127,10 +127,20 @@ func get_artwork(card_id : String) -> Texture:
 		_artwork_cache_order.append(card_id)
 		return _artwork_cache[card_id]
 	
-	var texture = load("res://_resources/_card_artwork/" + card_id + ".png")
+	#Cards that came from the internet (see live_cards.gd) have their artwork outside the exe
+	var texture = LiveCards.load_artwork(card_id)
+	if texture == null:
+		var path = "res://_resources/_card_artwork/" + card_id + ".png"
+		if not ResourceLoader.exists(path):
+			return LiveCards.missing_artwork()
+		texture = load(path)
 	_artwork_cache[card_id] = texture
 	_artwork_cache_order.append(card_id)
 	if _artwork_cache_order.size() > ARTWORK_CACHE_SIZE:
 		var oldest = _artwork_cache_order.pop_front()
 		_artwork_cache.erase(oldest)
 	return texture
+
+func forget_artwork(card_id : String):
+	_artwork_cache.erase(card_id)
+	_artwork_cache_order.erase(card_id)

@@ -90,7 +90,8 @@ func get_triggered_effects(card_id : String, variant, triggers : Array, only_nam
 		result.append(effect)
 	return result
 
-const card_list = {
+#A var because cards published online are added to it when the game opens (see live_cards.gd)
+var card_list = {
   "00000": {
 	"card_name": "Shiny Black \"C\" Squadder",
 	"attribute": "earth",
