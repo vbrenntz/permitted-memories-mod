@@ -8,6 +8,8 @@ That's all. The game turns color pictures into black and white manga ink by itse
 
 From then on, every time a duel drops that card it has a 2% chance to be the white one. A card can have an alternate and a white version at the same time: one drop is never both.
 
+To send it to players without a new exe, open `tools/deck_publisher.html`, press Publish and push to `main`.
+
 The numbers you may want to change are at the top of `_scripts/white_cards.gd`:
 
 - `DROP_CHANCE`: 0.02 is 2%.

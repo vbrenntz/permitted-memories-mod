@@ -9,6 +9,7 @@ extends Node
 #Blue-Eyes White Dragon) and open the project in Godot once so the image is imported. The artwork can be any
 #normal color picture, 258x258 or bigger (512x512 is the best): the game turns it into a black and white manga
 #drawing by itself. Pictures that are already black and white are shown as they are.
+#To send it to the exes players already have, publish it with tools/deck_publisher.html (see live_cards.gd).
 #That's all: from then on, every time a duel drops that card it has DROP_CHANCE to be the white one.
 #
 #White cards are owned and put in decks exactly like alternates (see alt_cards.gd, variant "white"):
@@ -18,7 +19,7 @@ extends Node
 #A card can have an alternate and a white version. One drop is never both, see AltCards.roll_variant().
 
 const DROP_CHANCE : float = 0.02 #2% chance for a dropped monster to be the white version
-const ARTWORK_FOLDER : String = "res://_resources/_card_artwork/white/"
+const ARTWORK_FOLDER : String = "white" #inside _resources/_card_artwork
 
 const RAINBOW_STRENGTH : float = 0.6 #rainbow over the drawing: 0.0 = only black and white, 1.0 = as strong as the alternates
 const GLITTER_STRENGTH : float = 1.0
@@ -35,7 +36,7 @@ const TEST_CARD : String = "00240" #Blue-Eyes White Dragon
 var _has_artwork_cache : Dictionary = {}
 func has_artwork(card_id : String) -> bool:
 	if not _has_artwork_cache.has(card_id):
-		_has_artwork_cache[card_id] = ResourceLoader.exists(ARTWORK_FOLDER + card_id + ".png")
+		_has_artwork_cache[card_id] = LiveCards.has_image(ARTWORK_FOLDER, card_id)
 	return _has_artwork_cache[card_id]
 
 func can_be_white(card_id : String) -> bool:
@@ -69,7 +70,18 @@ func get_artwork(card_id : String) -> Texture:
 
 #The picture as it is in the file. This and has_artwork() are the only places that look into ARTWORK_FOLDER
 func load_artwork_image(card_id : String) -> Image:
-	return load(ARTWORK_FOLDER + card_id + ".png").get_data()
+	var texture = LiveCards.get_image(ARTWORK_FOLDER, card_id)
+	if texture == null: #still being downloaded, the normal artwork is turned into a drawing until then
+		texture = CardSorter.get_artwork(card_id)
+	if texture is AtlasTexture: #not even the normal artwork is here
+		texture = texture.atlas
+	return texture.get_data()
+
+func forget_artworks():
+	_has_artwork_cache.clear()
+	_artwork_cache.clear()
+	_tones_cache.clear()
+	_art_materials.clear()
 
 func prepare_artwork(card_id : String, image : Image):
 	if image.is_compressed():

@@ -13,6 +13,9 @@ That's all. From then on, the card:
 - is added 3 times by the debug "add all cards" button.
 - gets the rainbow fractal foil automatically.
 
+## Sending it to players without a new exe
+Open `tools/deck_publisher.html`, press Publish and push to `main`. The card's `overframe_effect` goes with the image.
+
 ## Card frames
 The 8 overlays (normal, effect, ritual, fusion, synchro, xyz, link, token) hold only the text box and the ATK/DEF box, half see-through. They are in `_resources/card_design/overframe/`. They are built from the normal frame and the type textures by `tools/make_overframe_frames.py`, which needs Pillow. Re-run it if you change a frame or texture. The golden name is a shader in `_scripts/overframes.gd` (`GOLD_SHADER_CODE`). It is used on every card type. `overframe_art_template.png` in `tools/` is a 658×960 guide to where the boxes sit.
 

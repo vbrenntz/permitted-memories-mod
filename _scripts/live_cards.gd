@@ -1,14 +1,14 @@
 extends Node
 
-#New cards, alternates and overframes that reach the exes players already have, without a new exe.
+#New cards, alternates, overframes and white cards that reach the exes players already have, without a new exe.
 #
 #Cards are still added to card_list.gd, with their artwork in _resources/_card_artwork. When you publish,
 #tools/deck_publisher.html puts every card from FIRST_ONLINE_CARD on in the same signed file as the NPC decks
 #(see live_decks.gd) and copies their artworks to live/cards. This script adds the ones this exe doesn't have.
-#Alternate and overframe images of any card, old or new, are published the same way when they're new or replaced.
+#Alternate, overframe and white images of any card, old or new, are published the same way when they're new or replaced.
 #	- It runs when the game opens, with the last file downloaded, so everything works without internet too.
 #	- A newer file is only added while the intro is on screen. After that it waits for the next time the game opens.
-#	- Each artwork is downloaded once and kept in ART_FOLDER. Until it's there, the card shows the card back.
+#	- Each artwork is downloaded once and kept in ART_FOLDER. Until it's there, the card shows the card back (other versions: the normal artwork).
 #	- An overframe of an old card also brings its "overframe_effect". Nothing else changes in the old cards.
 #	- An effect this exe doesn't have in its code does nothing. New effects need a new exe.
 
@@ -63,6 +63,9 @@ const FIRST_IMAGES = {
 		"01998" : "32534de195f24c15fda08fcb315be77f634d549fbf05ed9478b5d5bbbcd79855",
 		"01999" : "5f0fd57d5065d583cf14c21ddbe1714ee7bb85af4a3797e3b7ee13a8d36bb5c5",
 	},
+	"white" : {
+		"00240" : "ada98c4a980f40d48362dad1a512982a1dfe608ad864c5a16721d50767a671bc",
+	},
 }
 
 #Artworks are named by their path inside _card_artwork: "02000", "alternate/00240", "overframe/00240"
@@ -109,10 +112,11 @@ func add_cards(file : Dictionary):
 	forget_images()
 	print("Online cards: using revision ", file.revision, ", ", new_cards.size(), " cards and ", images.size(), " other images")
 
-#After this, every script looks again for which cards have an alternate or an overframe
+#After this, every script looks again for which cards have other versions
 func forget_images():
 	AltCards.forget_artworks()
 	Overframes.forget_artworks()
+	WhiteCards.forget_artworks()
 
 func is_valid_card(card_id, card) -> bool:
 	return card_id is String and card_id.length() == 5 and card_id.is_valid_integer() and card_id >= FIRST_ONLINE_CARD \
@@ -141,7 +145,7 @@ func with_whole_numbers(value):
 func art_path(art_name : String) -> String:
 	return ART_FOLDER + art_name + ".png"
 
-#Does the card have this version ("alternate" or "overframe"), in the exe or online?
+#Does the card have this version ("alternate", "overframe" or "white"), in the exe or online?
 func has_image(folder : String, card_id : String) -> bool:
 	return art_hashes.has(folder + "/" + card_id) or ResourceLoader.exists("res://_resources/_card_artwork/" + folder + "/" + card_id + ".png")
 

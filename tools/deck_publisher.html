@@ -30,7 +30,7 @@ ul, ol { margin: 6px 0; padding-left: 20px; }
 </head>
 <body>
 <h1>Deck and card publisher</h1>
-<p class="hint">Sends the NPC decks and drop lists of <code>_scripts/npc_decks.gd</code> and the new cards of <code>_scripts/card_list.gd</code>, with their artwork, plus new alternates and overframes of any card, to the exes players already have. Make and save your changes first, then publish here.</p>
+<p class="hint">Sends the NPC decks and drop lists of <code>_scripts/npc_decks.gd</code> and the new cards of <code>_scripts/card_list.gd</code>, with their artwork, plus new alternates, overframes and white cards of any card, to the exes players already have. Make and save your changes first, then publish here.</p>
 <div class="bar"><span id="state">No mod folder selected yet.</span><button id="connect" class="main">Choose mod folder…</button></div>
 
 <section id="keySection" hidden>
@@ -66,7 +66,7 @@ const toBase64 = buffer => btoa(Array.from(new Uint8Array(buffer), b => String.f
 const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const pad = id => String(id).padStart(5, "0");
 let root = null, remembered = null, busy = false, seen = "";
-let imageFolders = []; // alternate, overframe
+let imageFolders = []; // alternate, overframe, white
 let artPaths = []; // artworks of the new cards, watched by check()
 let current = null; // {decks, names, live, gameSource, privateKey}
 
@@ -181,24 +181,25 @@ async function readNewCards(all, first) {
 
     const file = await optional(fileAt(ART + id + ".png"));
     if (!file) { bad(`its artwork is missing (${ART}${id}.png).`); continue; }
-    const bytes = await readPng(file, id, false, bad);
+    const bytes = await readPng(file, id, "", bad);
     if (!bytes) continue;
     cards[id] = { ...card, art: await sha256(bytes) };
     files[id] = bytes;
   }
   return { cards, files, problems, checkEffects };
 }
-async function readPng(file, name, overframe, bad) { // null if the game can't use it
+async function readPng(file, name, folder, bad) { // null if the game can't use it
   const bytes = new Uint8Array(await file.arrayBuffer());
   if ([137, 80, 78, 71].some((b, i) => bytes[i] !== b)) return bad(`${name}.png isn't a real PNG image.`), null;
   if (bytes.length > 4 * 1024 * 1024) return bad(`${name}.png is bigger than 4 MB.`), null;
   const size = new DataView(bytes.buffer), width = size.getUint32(16), height = size.getUint32(20);
-  if (overframe && Math.abs(width / height - 329 / 480) > 0.01) bad(`${name}.png is ${width}x${height}. Overframes have the shape of a card, like 658x960.`);
-  if (!overframe && (width !== 258 || height !== 258)) bad(`${name}.png is ${width}x${height}, card artworks are 258x258.`);
+  if (folder === "overframe" && Math.abs(width / height - 329 / 480) > 0.01) bad(`${name}.png is ${width}x${height}. Overframes have the shape of a card, like 658x960.`);
+  if (folder === "white" && Math.min(width, height) < 258) bad(`${name}.png is ${width}x${height}. White cards need 258x258 or bigger, 512x512 is the best.`);
+  if (!["overframe", "white"].includes(folder) && (width !== 258 || height !== 258)) bad(`${name}.png is ${width}x${height}, card artworks are 258x258.`);
   return bytes;
 }
 
-// ===== Alternates and overframes, of any card =====
+// ===== Alternates, overframes and white cards, of any card =====
 async function listImages(folders) { // their names, like "alternate/00240"
   const found = [];
   for (const folder of folders) {
@@ -207,6 +208,7 @@ async function listImages(folders) { // their names, like "alternate/00240"
   }
   return found.sort();
 }
+const versionName = folder => ({ alternate: "an alternate", overframe: "an overframe", white: "a white card" }[folder] || folder);
 // The images the first exe didn't have, and the effects those overframes need in cards from before FIRST_ONLINE_CARD
 async function readNewImages(all, firstCard, firstImages, liveImages, checkEffects) {
   const images = {}, files = {}, overframeEffects = {}, problems = [];
@@ -216,8 +218,8 @@ async function readNewImages(all, firstCard, firstImages, liveImages, checkEffec
     const file = await fileAt(ART + name + ".png"), hash = await sha256(await file.arrayBuffer());
     if (hash === firstImages[folder][id] && !liveImages[name]) continue;
     if (!card) { bad(`no card has the ID "${id}". Images are named after the card's 5-digit ID.`); continue; }
-    if (card.attribute === "spell" || card.attribute === "trap") { bad(`only monsters can have an ${folder}.`); continue; }
-    const bytes = await readPng(file, name, folder === "overframe", bad);
+    if (card.attribute === "spell" || card.attribute === "trap") { bad(`only monsters can have ${versionName(folder)}.`); continue; }
+    const bytes = await readPng(file, name, folder, bad);
     if (!bytes) continue;
     images[name] = hash; files[name] = bytes;
     if (folder === "overframe" && id < firstCard && card.overframe_effect) { overframeEffects[id] = card.overframe_effect; checkEffects(card, title); }
@@ -229,7 +231,7 @@ function findImageChanges(live, images, overframeEffects, firstImages, names) {
   const found = [], label = id => `${names[id]} (${id})`;
   for (const name in images) {
     const [folder, id] = name.split("/");
-    if (live.images?.[name] !== images[name]) found.push([label(id), (live.images?.[name] || firstImages[folder][id] ? "changed " : "new ") + folder]);
+    if (live.images?.[name] !== images[name]) found.push([label(id), (live.images?.[name] || firstImages[folder][id] ? "changed " : "new ") + versionName(folder).replace(/^an? /, "")]);
   }
   for (const id in overframeEffects) if (live.images?.["overframe/" + id] && JSON.stringify(live.overframe_effects?.[id]) !== JSON.stringify(overframeEffects[id])) found.push([label(id), "changed overframe effect"]);
   for (const id in live.overframe_effects) if (!overframeEffects[id]) found.push([label(id), "overframe effect removed"]);
