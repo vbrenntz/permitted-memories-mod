@@ -16,6 +16,10 @@ func _on_DebugAddAll_button_up():
 	for card_id in Overframes.get_all_overframe_ids():
 		PlayerData.player_of_trunk[card_id] = AltCards.MAX_COPIES
 	
+	#And 3 copies of every white card (any card with an image in the white folder, see white_cards.gd)
+	for card_id in WhiteCards.get_all_white_ids():
+		PlayerData.player_white_trunk[card_id] = AltCards.MAX_COPIES
+	
 	update_panels()
 
 func _on_debug_add_random_button_up():

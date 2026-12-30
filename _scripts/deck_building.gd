@@ -20,7 +20,7 @@ onready var trunk_grid : GridContainer = $panel_left/ScrollContainer/MarginConta
 onready var trunk_margin_top_base : int = trunk_margin.get("custom_constants/margin_top")
 onready var trunk_margin_bottom_base : int = trunk_margin.get("custom_constants/margin_bottom")
 
-#Trunk and deck entries are "keys": the card ID, or "ID_alt" / "ID_of" for alternate / overframe copies (see alt_cards.gd)
+#Trunk and deck entries are "keys": the card ID, or "ID_alt" / "ID_of" / "ID_white" for alternate / overframe / white copies (see alt_cards.gd)
 var left_panel_cards : Array = [] #the whole sorted trunk currently being displayed (keys)
 var left_panel_new_ids : Dictionary = {} #cards that get the "New" tag
 var left_panel_copies_in_deck : Dictionary = {} #key -> copies currently in the deck
@@ -329,6 +329,7 @@ func _on_clear_deck_button_up():
 	PlayerData.player_deck.clear()
 	PlayerData.player_deck_alt = {}
 	PlayerData.player_deck_of = {}
+	PlayerData.player_deck_white = {}
 	update_right_panel()
 	var resorted_trunk = $panel_left/sortables.sort_trunk("new")
 	update_left_panel(resorted_trunk)
@@ -415,8 +416,9 @@ func _on_import_close_button_up():
 	
 	#Update the actual player Deck and screen visuals
 	PlayerData.player_deck = deck_to_be_generated
-	PlayerData.player_deck_alt = {} #deck codes don't carry alternates or overframes
+	PlayerData.player_deck_alt = {} #deck codes don't carry alternates, overframes or white cards
 	PlayerData.player_deck_of = {}
+	PlayerData.player_deck_white = {}
 	update_right_panel()
 	var resorted_trunk = $panel_left/sortables.sort_trunk("new")
 	update_left_panel(resorted_trunk)

@@ -13,7 +13,7 @@ var duel_fusion_count :int #= 22
 var duel_effect_count : int #= 22
 var duel_spelltrap_count : int #= 5
 var defeated_duelist : String #= PlayerData.going_to_duel
-var last_rewards_variant : Array = ["", "", ""] #variant of each of the 3 rewards: "", "alt" (alternate) or "of" (overframe / Mega Rare), see alt_cards.gd
+var last_rewards_variant : Array = ["", "", ""] #variant of each of the 3 rewards: "", "alt" (alternate), "white" (white card) or "of" (overframe / Mega Rare), see alt_cards.gd
 var horakhty_condition = false
 
 var final_turn_count : int
@@ -303,20 +303,23 @@ func get_card_rewards():
 #	if reward_2 == reward_1 or reward_2 == reward_3:
 #		reward_2 = pool_for_reward_2[randi()%pool_for_reward_2.size()].pad_zeros(5)
 	
-	#ALTERNATE CARDS (see alt_cards.gd): after a card is picked, it can still roll to be the alternate version
-	#(Mega Rares are overframes, never alternates)
+	#ALTERNATE AND WHITE CARDS (see alt_cards.gd, white_cards.gd): after a card is picked, it can still roll to be
+	#one of those versions, never both (Mega Rares are overframes, never alternates or white)
 	var rewards : Array = [reward_1, reward_2, reward_3]
 	last_rewards_variant = ["", "", "of" if reward_3_is_mega_rare else ""]
 	for i in range(rewards.size()):
-		if last_rewards_variant[i] == "" and AltCards.roll_alt(rewards[i]):
-			last_rewards_variant[i] = AltCards.VARIANT_ALT
-	#For testing (see alt_cards.gd / overframes.gd): these duelists always give the test card as the first reward
+		if last_rewards_variant[i] == "":
+			last_rewards_variant[i] = AltCards.roll_variant(rewards[i])
+	#For testing (see alt_cards.gd / overframes.gd / white_cards.gd): these duelists always give the test card as the first reward
 	if AltCards.TEST_DUELIST != "" and defeated_duelist == AltCards.TEST_DUELIST:
 		rewards[0] = AltCards.TEST_CARD
 		last_rewards_variant[0] = AltCards.VARIANT_ALT if AltCards.TEST_AS_ALTERNATE and AltCards.can_be_alt(AltCards.TEST_CARD) else ""
 	if Overframes.TEST_DUELIST != "" and defeated_duelist == Overframes.TEST_DUELIST:
 		rewards[0] = Overframes.TEST_CARD
 		last_rewards_variant[0] = AltCards.VARIANT_OF if Overframes.can_be_overframe(Overframes.TEST_CARD) else ""
+	if WhiteCards.TEST_DUELIST != "" and defeated_duelist == WhiteCards.TEST_DUELIST:
+		rewards[0] = WhiteCards.TEST_CARD
+		last_rewards_variant[0] = AltCards.VARIANT_WHITE if WhiteCards.can_be_white(WhiteCards.TEST_CARD) else ""
 	for i in range(rewards.size()):
 		var reward_node = get_node("cards_reward/HBoxContainer/reward_" + String(i + 1))
 		reward_node.update_card_information(rewards[i], last_rewards_variant[i])

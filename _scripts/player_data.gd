@@ -11,6 +11,8 @@ var player_alt_trunk : Dictionary = {} #alternate (rainbow) copies owned, {ID:St
 var player_deck_alt : Dictionary = {} #how many copies of each ID in player_deck are alternates, {ID:String : COPIES:int}
 var player_of_trunk : Dictionary = {} #overframe (Mega Rare) copies owned, {ID:String : COPIES:int}. See overframes.gd
 var player_deck_of : Dictionary = {} #how many copies of each ID in player_deck are overframes, {ID:String : COPIES:int}
+var player_white_trunk : Dictionary = {} #white card copies owned, {ID:String : COPIES:int}. See white_cards.gd
+var player_deck_white : Dictionary = {} #how many copies of each ID in player_deck are white cards, {ID:String : COPIES:int}
 var player_starchips : int = 0
 var password_bought_cards : Array = [] #populated by ID:String
 var recorded_duels : Dictionary = {} #populated by {duelist_name : {W:int, L:int}}
@@ -164,6 +166,8 @@ func reset_to_new_game():
 	player_deck_alt = {}
 	player_of_trunk = {}
 	player_deck_of = {}
+	player_white_trunk = {}
+	player_deck_white = {}
 	player_starchips = 0
 	password_bought_cards = []
 	recorded_duels = {}

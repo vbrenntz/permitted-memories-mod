@@ -31,6 +31,7 @@ GuardianStars="*res://_scripts/guardian_stars.gd"
 AltCards="*res://_scripts/alt_cards.gd"
 DraftMode="*res://_scripts/draft_mode.gd"
 Overframes="*res://_scripts/overframes.gd"
+WhiteCards="*res://_scripts/white_cards.gd"
 CardViewer="*res://_scripts/card_viewer.gd"
 Modifiers="*res://_scripts/modifiers.gd"
 

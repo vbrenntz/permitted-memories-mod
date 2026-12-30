@@ -1,6 +1,6 @@
 extends Button
 var this_card_id : String = String(101).pad_zeros(5)
-var this_card_variant : String = "" #"alt" = alternate (rainbow) copy, "of" = overframe. See alt_cards.gd
+var this_card_variant : String = "" #"alt" = alternate (rainbow) copy, "of" = overframe, "white" = white card. See alt_cards.gd
 
 #This card personal flags
 var this_card_flags : Dictionary = {
@@ -24,10 +24,9 @@ func update_card_information(card_id : String, variant : String = ""):
 	#Set the global variable on this script
 	this_card_id = card_id
 	this_card_variant = variant
-	var is_alt : bool = variant == AltCards.VARIANT_ALT
 	
 	#The only basic ones are setting the card Artwork and Attribute
-	$z_indexer/card_design/artwork.texture = AltCards.get_artwork(card_id, is_alt) #cached between scenes
+	$z_indexer/card_design/artwork.texture = AltCards.get_artwork(card_id, variant) #cached between scenes
 	#$summon_controls/faceup_summon/artwork.texture = load("res://_resources/_card_artwork/" + card_id + ".png")
 	$z_indexer/card_design/attribute.texture = load("res://_resources/_attributes/" + this_card.attribute + ".png")
 	
@@ -140,6 +139,7 @@ func update_card_information(card_id : String, variant : String = ""):
 	#Overframe design (or back to the normal one), see overframes.gd
 	Overframes.apply_design($z_indexer/card_design, card_id, variant == AltCards.VARIANT_OF)
 	AltCards.apply_design($z_indexer/card_design, variant) #alternate foil, see alt_cards.gd
+	WhiteCards.apply_design($z_indexer/card_design, card_id, variant == AltCards.VARIANT_WHITE) #white card, see white_cards.gd
 
 #---------------------------------------------------------------------------------------------------
 #null when the card is shown in another screen (modifier_reward.gd)
