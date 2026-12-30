@@ -15,7 +15,7 @@ const SAVED_FILE : String = "user://npc_decks.dat"
 
 #These three are filled in by deck_publisher.html, don't edit them by hand
 const PUBLIC_KEY : String = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAo2TZVbBlar7S3v+WMUsAiIqpo8nz3LNhpXOOO24E/VsxCa01aYAJQ870RVYMJVFaYMtOTg0Apx2DGsWlD5N8O0v+5QQhFWblhlfSrcJJMdUVZqHSR6QBwID0yG5mfmoICjNz+ugrxvJTbNcKO9HZmQMBmSgzGkNPxi/N2gYnSuSmKYkBPfcmgeZ/lAP3sOvibPb5LXf7ZhlRlj3ODu5B9SynDEjHEzLJ6tMJluTIdLetVuAWJnKid/2V/c7u6cHq8hkAYANnxUV7eUSl8p0nVu5egfDGxrMw4tK2tEZMp7hvr5yx04BsTLn8aBaB9GImai/1kMxFEFK7A2a73sGwVwIDAQAB"
-const BUILT_IN_REVISION : int = 1798596792
+const BUILT_IN_REVISION : int = 1798596917
 const BUILT_IN_HASH : String = "7d5eeec53225c7d21aa725d1e431081638e4d61e7be414dae3df68fdd4260a45"
 
 #File: MAGIC, signature of everything after it, IV, AES-256-CBC of {"revision" : int, "decks" : list_of_decks,

@@ -2977,7 +2977,7 @@ var card_list = {
 	"card_name": "Blue-Eyes White Dragon",
 	"attribute": "light",
 	"level": 8,
-	"atk": 3001,
+	"atk": 3000,
 	"def": 2500,
 	"type": "dragon",
 	"count_as": null,
