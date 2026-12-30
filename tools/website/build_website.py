@@ -19,7 +19,7 @@ STRING = r'("(?:[^"\\\n]|\\.)*")'
 
 
 def read_dictionary(file_name, declaration):
-    """Reads one GDScript dictionary written with plain values, such as 'const card_list = {...}'."""
+    """Reads one GDScript dictionary written with plain values, such as 'var card_list = {...}'."""
     text = (SCRIPTS / file_name).read_text(encoding="utf-8")
     found = re.search(r"^" + re.escape(declaration) + r"\s*=\s*(?=\{)", text, re.M)
     if not found:
@@ -51,7 +51,7 @@ def reachable(results, cards):
 def main():
     out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "site"
 
-    cards = read_dictionary("card_list.gd", "const card_list")
+    cards = read_dictionary("card_list.gd", "var card_list")
     type_names = read_dictionary("game_language.gd", "var types")
     specific = read_dictionary("fusions.gd", "var specific_fusion_list")
     attribute = read_dictionary("fusions.gd", "var attribute_fusion_list")

@@ -1,6 +1,6 @@
 extends Button
 var this_card_id : String = String(101).pad_zeros(5)
-var this_card_variant : String = "" #"alt" = alternate (rainbow), "of" = overframe. Used by the card viewer (card_viewer.gd)
+var this_card_variant : String = "" #"alt" = alternate (rainbow), "of" = overframe, "white" = white card. Used by the card viewer (card_viewer.gd)
 
 #This card personal flags
 var this_card_flags : Dictionary = {
@@ -46,12 +46,11 @@ func update_card_information(card_id : String, variant : String = ""):
 	#The only basic ones are setting the card Artwork and Attribute
 	#Alternate cards (see alt_cards.gd) get their own artwork here and their foil at the end of this function.
 	#Overframes (overframes.gd) get their design at the end of this function.
-	#Battle/effect visuals copy the flags of the duel card, so 'alt_id'/'of_id' are checked too
+	#Battle/effect visuals copy the flags of the duel card, so 'alt_id'/'of_id'/'white_id' are checked too
 	if variant == "":
 		variant = AltCards.node_variant(self)
 	this_card_variant = variant
-	var is_alt : bool = variant == AltCards.VARIANT_ALT
-	$card_design/artwork.texture = AltCards.get_artwork(card_id, is_alt)
+	$card_design/artwork.texture = AltCards.get_artwork(card_id, variant)
 	#$summon_controls/faceup_summon/artwork.texture = load("res://_resources/_card_artwork/" + card_id + ".png")
 	$card_design/attribute.texture = load("res://_resources/_attributes/" + this_card.attribute + ".png")
 	
@@ -171,6 +170,7 @@ func update_card_information(card_id : String, variant : String = ""):
 	#Overframe design (or back to the normal one)
 	Overframes.apply_design($card_design, card_id, variant == AltCards.VARIANT_OF)
 	AltCards.apply_design($card_design, variant) #alternate foil, see alt_cards.gd
+	WhiteCards.apply_design($card_design, card_id, variant == AltCards.VARIANT_WHITE) #white card, see white_cards.gd
 	
 	#Show or hide card_back based on 'is_facedown' flag
 	if this_card_flags.is_facedown == true:

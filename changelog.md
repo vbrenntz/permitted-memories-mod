@@ -1,5 +1,9 @@
 # Changelog
 
+## New cards without a new exe
+- New cards, and new alternates, overframes and white cards of any card, download by themselves when the game opens, together with the NPC decks. Offline, the game uses the ones it already downloaded.
+- tools/deck_publisher.html publishes them. New effects, fusion recipes and changes to older cards still need a new exe.
+
 ## NPC decks and drop lists without a new exe
 - The game downloads the latest NPC decks and drop lists from GitHub when it opens. Offline, it uses the last ones it downloaded, or the ones inside the exe.
 - The file is encrypted and signed: if a player edits it, the game ignores it.
@@ -36,6 +40,14 @@
 - Monsters with alternate art can drop as rainbow alternates (5% chance after a normal drop).
 - Alternates have their own trunk count, with a maximum of 3 copies per deck across all versions.
 - Alternates never pass their rainbow on to fusion results.
+
+## White cards
+- New white card version, in the style of the first Japanese cards: white card, black glitter border, black and white manga art under a see-through rainbow foil, black level stars, and only the name, ATK and DEF written on it.
+- The art can be any color picture: the game turns it into manga ink by itself.
+- A dropped monster with white art has a 2% chance to be the white one. A drop is never both alternate and white, and cards with both versions keep the full chance of each.
+- White cards have their own trunk count, with a maximum of 3 copies per deck across all versions. They keep their look in duels like alternates, and don't pass it on to fusion results.
+- White cards can be picked as a challenge reward, and Insanity gives 3 of each.
+- First white card: Blue-Eyes White Dragon.
 
 ## Overframe cards and Mega Rare
 - New overframe (full-art) card versions with a new Mega Rare (MR) rarity.
@@ -173,3 +185,12 @@ COM weighs the risk before attacking a face-up monster with one of these, and ig
 ## Draft Mode
 - New Draft Mode tournament: draft a deck from picks and fight through a bracket.
 - Speed forfeit option, silver-styled buttons, and the option to retire from a tournament.
+
+## White card drop rates
+1 card has a white version: Blue-Eyes White Dragon. Once it is picked as a reward, it has a 2% chance to be the white one. The table is the total chance per duel won, all 3 reward cards together.
+
+| White card | NPC | S+ | S | A | B | C and D |
+|---|---|---|---|---|---|---|
+| Blue-Eyes White Dragon | Grandpa | 0.25% | 0.08% | - | - | - |
+| Blue-Eyes White Dragon | Kaiba | 0.02% | 0.06% | 0.05% | - | - |
+| Blue-Eyes White Dragon | Nitemare | 0.04% | 0.04% | 0.04% | 0.06% | 0.04% |

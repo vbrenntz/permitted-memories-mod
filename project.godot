@@ -21,6 +21,7 @@ config/windows_native_icon="res://icon.ico"
 [autoload]
 
 CardList="*res://_scripts/card_list.gd"
+LiveCards="*res://_scripts/live_cards.gd"
 LiveDecks="*res://_scripts/live_decks.gd"
 CardSorter="*res://_scripts/card_sorter.gd"
 PlayerData="*res://_scripts/player_data.gd"
@@ -30,6 +31,7 @@ GuardianStars="*res://_scripts/guardian_stars.gd"
 AltCards="*res://_scripts/alt_cards.gd"
 DraftMode="*res://_scripts/draft_mode.gd"
 Overframes="*res://_scripts/overframes.gd"
+WhiteCards="*res://_scripts/white_cards.gd"
 CardViewer="*res://_scripts/card_viewer.gd"
 Modifiers="*res://_scripts/modifiers.gd"
 

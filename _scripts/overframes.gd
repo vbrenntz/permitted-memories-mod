@@ -12,7 +12,8 @@ extends Node
 #TRANSPARENT PNG the size of the whole card, 329:480, ideally 658x960: the monster placed where it
 #should be, no background (tools/overframe_art_template.png shows the card under it).
 #That's all: the card can be offered in Draft Mode. Add it to the "MR" list of an NPC (npc_decks.gd) and that
-#NPC drops it, plays it and shows it in its Free Duel card list.
+#NPC drops it, plays it and shows it in its Free Duel card list. To send it to the exes players already have, publish it
+#with tools/deck_publisher.html (see live_cards.gd).
 #
 #Overframes are owned and put in decks exactly like alternates (see alt_cards.gd, variant "of"):
 #	PlayerData.player_of_trunk : {card_id : copies} -> 0 to 3 each, separate from the normal copies
@@ -24,7 +25,7 @@ extends Node
 #The overlays are made by tools/make_overframe_frames.py from the normal frame and type textures.
 
 const RARITY : String = "MR"
-const ARTWORK_FOLDER : String = "res://_resources/_card_artwork/overframe/"
+const ARTWORK_FOLDER : String = "overframe" #inside _resources/_card_artwork
 const OVERLAY_FOLDER : String = "res://_resources/card_design/overframe/"
 
 #When the third duel reward lands on an Ultra Rare, it has this chance of becoming one of the NPC's
@@ -55,7 +56,7 @@ const OVERLAY_FOR_BACKGROUND : Dictionary = {
 var _has_artwork_cache : Dictionary = {}
 func has_artwork(card_id : String) -> bool:
 	if not _has_artwork_cache.has(card_id):
-		_has_artwork_cache[card_id] = ResourceLoader.exists(ARTWORK_FOLDER + card_id + ".png")
+		_has_artwork_cache[card_id] = LiveCards.has_image(ARTWORK_FOLDER, card_id)
 	return _has_artwork_cache[card_id]
 
 func can_be_overframe(card_id : String) -> bool:
@@ -76,10 +77,18 @@ func get_all_overframe_ids() -> Array:
 	return _all_ids_cache
 
 var _artwork_cache : Dictionary = {}
-func get_artwork(card_id : String) -> Texture:
+func get_artwork(card_id : String) -> Texture: #null = still being downloaded
 	if not _artwork_cache.has(card_id):
-		_artwork_cache[card_id] = load(ARTWORK_FOLDER + card_id + ".png")
+		var texture = LiveCards.get_image(ARTWORK_FOLDER, card_id)
+		if texture == null:
+			return null
+		_artwork_cache[card_id] = texture
 	return _artwork_cache[card_id]
+
+func forget_artworks():
+	_has_artwork_cache.clear()
+	_all_ids_cache = null
+	_artwork_cache.clear()
 
 #---------------------------------------------------------------------------------------------------
 # Mega Rare drops
@@ -146,7 +155,8 @@ func apply_design(card_design : Node, card_id : String, is_overframe : bool):
 	var art : Texture = get_artwork(card_id)
 	render.texture = art
 	render.position = background.position
-	render.scale = background.scale * Vector2(COVER_SIZE.x / art.get_width(), COVER_SIZE.y / art.get_height())
+	if art != null:
+		render.scale = background.scale * Vector2(COVER_SIZE.x / art.get_width(), COVER_SIZE.y / art.get_height())
 	render.show()
 	#the normal artwork stays in its window, dimmed so the render stands out in front of it
 	card_design.get_node("artwork").modulate = WINDOW_ART_TINT

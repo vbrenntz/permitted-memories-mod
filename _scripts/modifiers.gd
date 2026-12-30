@@ -271,7 +271,7 @@ func total_reward() -> int:
 func reward_picks_left() -> int:
 	return int(get_value("reward_picks", 0))
 
-#'picked' has card keys: ID, "ID_alt" or "ID_of" (see alt_cards.gd)
+#'picked' has card keys: ID, "ID_alt", "ID_of" or "ID_white" (see alt_cards.gd)
 func claim_reward(picked : Array):
 	for key in picked:
 		var card_id = AltCards.base_id(key)
@@ -283,7 +283,7 @@ func claim_reward(picked : Array):
 	PlayerData.modifiers = {}
 	var _saved = save_now()
 
-#3 copies of every card, alternate and overframe, like the debug button of the deck building screen
+#3 copies of every card, alternate, overframe and white card, like the debug button of the deck building screen
 func give_all_cards():
 	for card_id in CardList.card_list.keys():
 		PlayerData.player_trunk[card_id] = AltCards.MAX_COPIES
@@ -291,6 +291,8 @@ func give_all_cards():
 		PlayerData.player_alt_trunk[card_id] = AltCards.MAX_COPIES
 	for card_id in Overframes.get_all_overframe_ids():
 		PlayerData.player_of_trunk[card_id] = AltCards.MAX_COPIES
+	for card_id in WhiteCards.get_all_white_ids():
+		PlayerData.player_white_trunk[card_id] = AltCards.MAX_COPIES
 
 #---------------------------------------------------------------------------------------------------
 # SAVE FILE
