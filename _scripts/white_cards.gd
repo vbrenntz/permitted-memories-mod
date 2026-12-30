@@ -307,25 +307,7 @@ float noise(vec2 p) {
 	return mix(mix(random(i), random(i + vec2(1.0, 0.0)), f.x),
 		mix(random(i + vec2(0.0, 1.0)), random(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-vec3 hue(float h) {
-	return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
-}
-//Small dots that twinkle on their own. 'cell' is the distance between them, in card pixels
-vec3 glitter(vec2 px, float cell, float dot_radius, float amount, float flow, float time, float pixel_size) {
-	vec2 q = px / cell;
-	vec2 id = floor(q);
-	if (random(id + cell) > amount) {
-		return vec3(0.0);
-	}
-	vec2 center = 0.25 + 0.5 * vec2(random(id + 11.0), random(id + 37.0));
-	float dist = length(fract(q) - center) * cell;
-	float speed = 1.0 + floor(random(id + 5.0) * 2.99);
-	float twinkle = pow(0.5 + 0.5 * sin(6.2831853 * (time * speed + random(id + 91.0))), 3.0);
-	//on small cards a dot is smaller than a pixel of the screen: spread it out and dim it, so it doesn't flicker or cover the drawing
-	float radius = max(dot_radius, pixel_size * 0.75);
-	float dimming = pow(dot_radius / radius, 1.5);
-	return twinkle * dimming * smoothstep(radius, radius * 0.2, dist) * mix(vec3(1.0), hue(flow + random(id + 3.0) * 0.5), 0.6);
-}
+//GLITTER
 
 //Tone of the picture, without its colors
 float grey(vec3 color) {
@@ -451,7 +433,7 @@ var _foil_shader : Shader
 func create_material(is_artwork : bool) -> ShaderMaterial:
 	if _foil_shader == null:
 		_foil_shader = Shader.new()
-		_foil_shader.code = FOIL_SHADER_CODE
+		_foil_shader.code = FOIL_SHADER_CODE.replace("//GLITTER", AltCards.GLITTER_CODE)
 	var material = ShaderMaterial.new()
 	material.shader = _foil_shader
 	material.set_shader_param("rainbow", AltCards.get_rainbow_texture())

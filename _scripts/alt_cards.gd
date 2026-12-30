@@ -258,11 +258,13 @@ func forget_artworks():
 
 #CHROME RAINBOW FOIL: polished rainbow metal on the outer border, the frame around the artwork and the
 #artwork itself. The card color, stars, attribute, text boxes and ATK/DEF are never touched.
+#The artwork (not the borders) also has the glitter of the white cards.
 #The rainbow flows diagonally without end and, every 'shine_period' seconds, one line of light crosses the card.
 #Uses TIME, so it keeps moving on its own; the same few materials are shared by every alternate card.
 const FOIL_FLOW_PERIOD : float = 8.0 #seconds the rainbow takes to flow through the whole card once
 const FOIL_SHINE_PERIOD : float = 4.0 #seconds between two lines of light
 const FOIL_SHINE_TIME : float = 1.8 #seconds the line takes to cross the card
+const GLITTER_STRENGTH : float = 1.0 #glitter on the artwork, 0.0 turns it off
 
 #One turn of the rainbow, [position, color]: dark indigo metal, blue, green, yellow, red, dark purple metal.
 #The last color must be the same as the first one, because it repeats.
@@ -289,6 +291,29 @@ const FOIL_COLORS : Array = [
 	[1.0, Color(0.40, 0.45, 0.76)]
 ]
 
+#Glitter, shared with the shader of the white cards. Goes where the shaders have "//GLITTER", after random()
+const GLITTER_CODE = """
+vec3 hue(float h) {
+	return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+}
+//Small dots that twinkle on their own. 'cell' is the distance between them, in card pixels
+vec3 glitter(vec2 px, float cell, float dot_radius, float amount, float flow, float time, float pixel_size) {
+	vec2 q = px / cell;
+	vec2 id = floor(q);
+	if (random(id + cell) > amount) {
+		return vec3(0.0);
+	}
+	vec2 center = 0.25 + 0.5 * vec2(random(id + 11.0), random(id + 37.0));
+	float dist = length(fract(q) - center) * cell;
+	float speed = 1.0 + floor(random(id + 5.0) * 2.99);
+	float twinkle = pow(0.5 + 0.5 * sin(6.2831853 * (time * speed + random(id + 91.0))), 3.0);
+	//on small cards a dot is smaller than a pixel of the screen: spread it out and dim it, so it doesn't flicker or cover the drawing
+	float radius = max(dot_radius, pixel_size * 0.75);
+	float dimming = pow(dot_radius / radius, 1.5);
+	return twinkle * dimming * smoothstep(radius, radius * 0.2, dist) * mix(vec3(1.0), hue(flow + random(id + 3.0) * 0.5), 0.6);
+}
+"""
+
 const FOIL_SHADER_CODE = """
 shader_type canvas_item;
 
@@ -300,6 +325,7 @@ uniform float mask_radius = 0.0; //above 0 cuts the art into a circle (the round
 uniform float flow_period = 8.0;
 uniform float shine_period = 4.0;
 uniform float shine_time = 1.8;
+uniform float glitter_strength = 1.0;
 
 const vec2 CARD_SIZE = vec2(330.0, 480.0);
 
@@ -316,6 +342,7 @@ float noise(vec2 p) {
 	return mix(mix(random(i), random(i + vec2(1.0, 0.0)), f.x),
 		mix(random(i + vec2(0.0, 1.0)), random(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+//GLITTER
 
 void fragment() {
 	vec4 base = texture(TEXTURE, UV);
@@ -360,6 +387,12 @@ void fragment() {
 		color = mix(printed, bare_foil, bare * 0.88);
 		color += smoothstep(0.07, 0.35, lum - darkest) * (0.20 + 0.30 * foil);
 		color += shine * (0.18 + 0.42 * foil) * (0.30 + 0.9 * lum);
+		
+		//less glitter on the bright parts and on the black lines, so the drawing stays clear
+		float pixel_size = max(fwidth(px.x), fwidth(px.y)); //card pixels in a pixel of the screen
+		float time = TIME / flow_period;
+		vec3 dots = glitter(px, 6.5, 1.5, 0.5, flow, time, pixel_size) + glitter(px + 17.3, 4.0, 1.0, 0.4, flow, time, pixel_size);
+		color += dots * glitter_strength * 1.05 * (1.0 - 0.6 * smoothstep(0.55, 0.95, lum)) * (0.45 + 0.55 * smoothstep(0.02, 0.2, lum));
 
 		if (mask_radius > 0.0 && distance(UV, vec2(0.5)) > mask_radius) {
 			base.a = 0.0;
@@ -391,7 +424,7 @@ var _foil_materials : Dictionary = {}
 func get_foil_material(part : String) -> ShaderMaterial:
 	if _foil_materials.empty():
 		var shader = Shader.new()
-		shader.code = FOIL_SHADER_CODE
+		shader.code = FOIL_SHADER_CODE.replace("//GLITTER", GLITTER_CODE)
 		var rainbow : ImageTexture = get_rainbow_texture()
 		for new_part in ["artwork", "frame", "summon"]:
 			var material = ShaderMaterial.new()
@@ -400,6 +433,7 @@ func get_foil_material(part : String) -> ShaderMaterial:
 			material.set_shader_param("flow_period", FOIL_FLOW_PERIOD)
 			material.set_shader_param("shine_period", FOIL_SHINE_PERIOD)
 			material.set_shader_param("shine_time", FOIL_SHINE_TIME)
+			material.set_shader_param("glitter_strength", GLITTER_STRENGTH)
 			#same position and scale as the sprites in the card scenes
 			material.set_shader_param("is_artwork", new_part != "frame")
 			material.set_shader_param("sprite_position", Vector2(165, 240) if new_part == "frame" else Vector2(164, 240))

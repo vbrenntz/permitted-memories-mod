@@ -1,5 +1,9 @@
 extends Node
 
+#Exported games use the latest published lists instead, if there are any (see live_cards.gd)
+func _init():
+	LiveCards.use_online_fusions(self)
+
 #'only_equips' = the "No fusion" modifier (see modifiers.gd): every real fusion fails, like cards that don't match
 func check_for_fusion(card_1 : String, card_2 : String, only_equips : bool = false):
 	#Initializing variables
@@ -155,6 +159,10 @@ func attribute_fusion(card_1 : String, card_2 : String):
 	
 	#Cards with these keywords on it's name will have attribute fusions
 	var card_name_keywords = ["Mask Change", "Elemental HERO", "Destiny HERO", "Gem-Knight", "Dharc", "Lyna", "Aussa", "Hiita", "Eria", "Wynn", "Vanquish Soul", "Tearlaments", "Gaia", "Drytron"]
+	#Any other keyword that was added to attribute_fusion_list
+	for keyword in attribute_fusion_list:
+		if not keyword in card_name_keywords:
+			card_name_keywords.append(keyword)
 	
 	#Check if Card_1 or Card_2 has a Keyword on it's name
 	var attribute_holder : String
@@ -173,7 +181,7 @@ func attribute_fusion(card_1 : String, card_2 : String):
 			break
 	
 	#If Card_1 or Card_2 HAS a keyword on it's name, check if the other card's attribute matches what it needs
-	if keyword_found != null:
+	if keyword_found != null and attribute_fusion_list.has(keyword_found):
 		#Special check so Mask Change can only work with Elemental HEROs
 		if keyword_found == "Mask Change":
 			#print(CardList.card_list[attribute_matcher].card_name)
