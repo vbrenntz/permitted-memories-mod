@@ -35,7 +35,7 @@ const TEXTS : Dictionary = {
 	"white" : {"en" : "white", "pt" : "branca"},
 	"overframe" : {"en" : "overframe", "pt" : "overframe"},
 	"alternate_version" : {"en" : "Alternate version (rainbow)", "pt" : "Versão alternativa (arco-íris)"},
-	"white_version" : {"en" : "White version", "pt" : "Versão branca"},
+	"white_version" : {"en" : "Manga version", "pt" : "Versão mangá"},
 	"overframe_version" : {"en" : "Overframe version", "pt" : "Versão overframe"},
 	"close_hint" : {"en" : "Right-click, click or Esc to close", "pt" : "Clique direito, clique ou Esc para fechar"},
 }
