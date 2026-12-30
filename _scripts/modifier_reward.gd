@@ -1,6 +1,6 @@
 extends Node2D
 
-#Reward for beating a challenge: pick cards from every card in the game, alternates and overframes included.
+#Reward for beating a challenge: pick cards from every card in the game, alternates, white cards and overframes included.
 #How many is decided in modifiers.gd (REWARDS). The picks still to be made are in the save, so closing the
 #game here doesn't lose them.
 #The grid works like the trunk of the deck building screen: a few card nodes are re-used while scrolling.
@@ -21,10 +21,10 @@ onready var ui : Control = $ui
 onready var card_info_box = $user_interface/card_info_box
 
 var picks_total : int = 0
-var picked : Array = [] #keys: card ID, "ID_alt" or "ID_of" (see alt_cards.gd)
+var picked : Array = [] #keys: card ID, "ID_alt", "ID_of" or "ID_white" (see alt_cards.gd)
 var shown_keys : Array = [] #cards that match the search and the filter, sorted
 var sort_type : String = "name"
-var version_filter : String = "all" #"all", "" (normal), "alt" or "of"
+var version_filter : String = "all" #"all", "" (normal), "alt", "white" or "of"
 var highlighted_key : String = ""
 
 var scroll : ScrollContainer
@@ -71,6 +71,8 @@ func card_versions(card_id : String) -> Array:
 		keys.append(AltCards.make_key(card_id, AltCards.VARIANT_OF))
 	if AltCards.can_be_alt(card_id):
 		keys.append(AltCards.make_key(card_id, AltCards.VARIANT_ALT))
+	if WhiteCards.can_be_white(card_id):
+		keys.append(AltCards.make_key(card_id, AltCards.VARIANT_WHITE))
 	return keys
 
 #Someone who already owns (almost) everything can't be asked for more cards than there are
@@ -147,14 +149,14 @@ func build_filters():
 		sort_buttons[type] = button
 		x += 90
 	x = 770
-	for version in ["all", "", "alt", "of"]:
-		var button = add_filter_button(Modifiers.text("filter_" + (version if version != "" else "normal")), x, 116, "_on_filter_pressed", version)
+	for version in ["all", "", "alt", "white", "of"]:
+		var button = add_filter_button(Modifiers.text("filter_" + (version if version != "" else "normal")), x, 94, "_on_filter_pressed", version)
 		filter_buttons[version] = button
-		x += 122
+		x += 98
 	color_filter_buttons()
 
 func add_filter_button(text : String, x : float, width : float, method : String, value : String) -> Button:
-	var button = DraftUI.button(text, Vector2(width, 40), 15)
+	var button = DraftUI.button(text, Vector2(width, 40), 13 if width == 94 else 15) #the five versions need smaller letters to fit
 	button.rect_position = Vector2(x, 62)
 	button.connect("pressed", self, method, [value])
 	ui.add_child(button)
@@ -259,12 +261,14 @@ func refresh_picked():
 func version_prefix(key : String) -> String:
 	match AltCards.key_variant(key):
 		AltCards.VARIANT_ALT: return "(ALT) "
+		AltCards.VARIANT_WHITE: return "(WHITE) "
 		AltCards.VARIANT_OF: return "(MR) "
 	return ""
 
 func version_color(key : String) -> Color:
 	match AltCards.key_variant(key):
 		AltCards.VARIANT_ALT: return Color(0.65, 0.9, 1)
+		AltCards.VARIANT_WHITE: return Color(0.94, 0.93, 0.85)
 		AltCards.VARIANT_OF: return DraftUI.GOLD
 	return Color(1, 1, 1)
 

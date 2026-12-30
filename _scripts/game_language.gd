@@ -639,6 +639,10 @@ var modifiers = {
 		"en" : "Alternate",
 		"pt" : "Alternat."
 	},
+	"filter_white" : {
+		"en" : "White",
+		"pt" : "Brancas"
+	},
 	"filter_of" : {
 		"en" : "Overframe",
 		"pt" : "Overframe"

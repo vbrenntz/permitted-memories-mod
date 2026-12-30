@@ -32,8 +32,10 @@ const TEXTS : Dictionary = {
 	"owned" : {"en" : "You own", "pt" : "Você tem"},
 	"normal" : {"en" : "normal", "pt" : "normal"},
 	"alternate" : {"en" : "alternate", "pt" : "alternativa"},
+	"white" : {"en" : "white", "pt" : "branca"},
 	"overframe" : {"en" : "overframe", "pt" : "overframe"},
 	"alternate_version" : {"en" : "Alternate version (rainbow)", "pt" : "Versão alternativa (arco-íris)"},
+	"white_version" : {"en" : "White version", "pt" : "Versão branca"},
 	"overframe_version" : {"en" : "Overframe version", "pt" : "Versão overframe"},
 	"close_hint" : {"en" : "Right-click, click or Esc to close", "pt" : "Clique direito, clique ou Esc para fechar"},
 }
@@ -198,6 +200,9 @@ func fill_info(card_id : String, variant : String, flags : Dictionary):
 		AltCards.VARIANT_ALT:
 			version_label.text = txt("alternate_version")
 			version_label.show()
+		AltCards.VARIANT_WHITE:
+			version_label.text = txt("white_version")
+			version_label.show()
 		AltCards.VARIANT_OF:
 			version_label.text = txt("overframe_version")
 			version_label.show()
@@ -273,6 +278,8 @@ func fill_info(card_id : String, variant : String, flags : Dictionary):
 		var owned_parts : Array = [String(PlayerData.player_trunk.get(card_id, 0)) + " " + txt("normal")]
 		if AltCards.can_be_alt(card_id) or AltCards.owned(card_id, AltCards.VARIANT_ALT) > 0:
 			owned_parts.append(String(AltCards.owned(card_id, AltCards.VARIANT_ALT)) + " " + txt("alternate"))
+		if WhiteCards.can_be_white(card_id) or AltCards.owned(card_id, AltCards.VARIANT_WHITE) > 0:
+			owned_parts.append(String(AltCards.owned(card_id, AltCards.VARIANT_WHITE)) + " " + txt("white"))
 		if Overframes.can_be_overframe(card_id) or AltCards.owned(card_id, AltCards.VARIANT_OF) > 0:
 			owned_parts.append(String(AltCards.owned(card_id, AltCards.VARIANT_OF)) + " " + txt("overframe"))
 		owned_label.text = txt("owned") + ": " + PoolStringArray(owned_parts).join("  ·  ")

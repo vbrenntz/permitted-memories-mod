@@ -13,7 +13,7 @@ const card_references = {
 var player_LP : int
 var player_deck : Array = PlayerData.player_deck.duplicate(true) #populated by 'card_id':String
 var player_hand : Array = [] #populated by 'card_id':String
-var player_deck_alt_flags : Array = [] #same order as 'player_deck': the variant of that copy, "" / "alt" / "of" (see alt_cards.gd)
+var player_deck_alt_flags : Array = [] #same order as 'player_deck': the variant of that copy, "" / "alt" / "of" / "white" (see alt_cards.gd)
 var player_hand_alt : Array = [] #same order as 'player_hand': the variant of that card
 
 #Player Logic variables
@@ -418,10 +418,10 @@ func call_fusion_logic(passing_field_slot_to_summon):
 				if CardList.card_list[$fusion_animation/fusion_order_0.this_card_id].attribute in ["spell", "trap"] or CardList.card_list[$fusion_animation/fusion_order_1.this_card_id].attribute in ["spell", "trap"]:
 					fusion_result.this_card_flags.fusion_type = "fusion"
 	
-	#OVERFRAMES / ALTERNATES: when the card that ends up on the field is one of the cards used (failed fusion,
-	#equip, card played on top of another), it keeps its overframe / alternate look. A real fusion result
-	#becomes an overframe too if an overframe was used and the result has overframe art. Alternates never
-	#pass their rainbow on to a fusion result.
+	#OVERFRAMES / ALTERNATES / WHITE CARDS: when the card that ends up on the field is one of the cards used (failed fusion,
+	#equip, card played on top of another), it keeps its overframe / alternate / white look. A real fusion result
+	#becomes an overframe too if an overframe was used and the result has overframe art. Alternates and
+	#white cards never pass their look on to a fusion result.
 	var result_variant : String = ""
 	for material in material_variants:
 		if material[0] == fusion_result.this_card_id and material[1] != "":

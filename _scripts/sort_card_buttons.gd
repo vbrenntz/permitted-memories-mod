@@ -56,8 +56,8 @@ func sort_cards(list_of_cards_to_sort, type_of_sort):
 	
 	return new_sorted_array #returns the correctly sorted array
 
-#Sorts the player's whole trunk, normal, overframe and alternate copies (see alt_cards.gd). Returns keys:
-#a card ID for normal copies, followed by "ID_of" / "ID_alt" when the player owns those versions.
+#Sorts the player's whole trunk, normal, overframe, alternate and white copies (see alt_cards.gd). Returns keys:
+#a card ID for normal copies, followed by "ID_of" / "ID_alt" / "ID_white" when the player owns those versions.
 func sort_trunk(type_of_sort):
 	var all_ids : Dictionary = PlayerData.player_trunk.duplicate()
 	for variant in AltCards.VARIANTS:
@@ -87,7 +87,7 @@ func sort_trunk(type_of_sort):
 func get_sorted_trunk(type_of_sort = null):
 	if type_of_sort == null:
 		type_of_sort = last_sorted_type
-	var trunk_size = PlayerData.player_trunk.size() + PlayerData.player_alt_trunk.size() + PlayerData.player_of_trunk.size()
+	var trunk_size = PlayerData.player_trunk.size() + PlayerData.player_alt_trunk.size() + PlayerData.player_of_trunk.size() + PlayerData.player_white_trunk.size()
 	if type_of_sort != _cached_sort_type or trunk_size != _cached_trunk_size:
 		_cached_sorted_trunk = sort_trunk(type_of_sort)
 		_cached_sort_type = type_of_sort

@@ -19,7 +19,7 @@ extends Node
 #
 #Inside the deck building screen and in 'last_reward_cards' an alternate is written as a "key":
 #the card ID + "_alt" (e.g. "00240_alt"). Use base_id() to get the card ID back.
-#Overframes (overframes.gd) work the same way with "_of"; see "Variants and keys" below.
+#Overframes (overframes.gd) and white cards (white_cards.gd) work the same way with "_of" and "_white"; see "Variants and keys" below.
 #
 #During a duel, a card node is an alternate when this_card_flags.alt_id == this_card_id.
 #Fusion results get a different ID, so they are never rainbow.
@@ -44,10 +44,12 @@ const TEST_AS_ALTERNATE : bool = true
 #	""   -> the normal card
 #	"alt" -> alternate (rainbow), this script
 #	"of"  -> overframe (Mega Rare), see overframes.gd
-#In the deck builder and in 'last_reward_cards' a variant copy is written as "ID_alt" / "ID_of".
+#	"white" -> white card, see white_cards.gd
+#In the deck builder and in 'last_reward_cards' a variant copy is written as "ID_alt" / "ID_of" / "ID_white".
 const VARIANT_ALT : String = "alt"
 const VARIANT_OF : String = "of"
-const VARIANTS : Array = ["of", "alt"] #order in which deck copies get their variant (see get_deck_entries)
+const VARIANT_WHITE : String = "white"
+const VARIANTS : Array = ["of", "alt", "white"] #order in which deck copies get their variant (see get_deck_entries)
 
 func make_key(card_id : String, variant : String) -> String:
 	if variant == "":
@@ -94,9 +96,18 @@ func has_alt_artwork(card_id : String) -> bool:
 		_has_alt_artwork_cache[card_id] = ResourceLoader.exists(ALT_ARTWORK_FOLDER + card_id + ".png")
 	return _has_alt_artwork_cache[card_id]
 
-#Called after a reward card was already picked: should it be the alternate version?
-func roll_alt(card_id : String) -> bool:
-	return can_be_alt(card_id) and randf() < DROP_CHANCE
+#Called after a reward card was already picked: which version of it is dropped, "" (normal), "alt" or "white"?
+#It's a single roll split between the versions, so a drop is never both, and a card that has both versions
+#keeps the full chance of each one (5% alternate, 2% white, 93% normal).
+func roll_variant(card_id : String) -> String:
+	var roll : float = randf()
+	if can_be_alt(card_id):
+		if roll < DROP_CHANCE:
+			return VARIANT_ALT
+		roll -= DROP_CHANCE
+	if WhiteCards.can_be_white(card_id) and roll < WhiteCards.DROP_CHANCE:
+		return VARIANT_WHITE
+	return ""
 
 #---------------------------------------------------------------------------------------------------
 # Deck helpers
@@ -106,11 +117,13 @@ func variant_trunk(variant : String) -> Dictionary:
 	match variant:
 		VARIANT_ALT: return PlayerData.player_alt_trunk
 		VARIANT_OF: return PlayerData.player_of_trunk
+		VARIANT_WHITE: return PlayerData.player_white_trunk
 	return PlayerData.player_trunk
 
 func variant_deck(variant : String) -> Dictionary:
-	if variant == VARIANT_OF:
-		return PlayerData.player_deck_of
+	match variant:
+		VARIANT_OF: return PlayerData.player_deck_of
+		VARIANT_WHITE: return PlayerData.player_deck_white
 	return PlayerData.player_deck_alt
 
 func owned(card_id : String, variant : String) -> int:
@@ -138,13 +151,15 @@ func alt_owned(card_id : String) -> int:
 func alt_in_deck(card_id : String) -> int:
 	return in_deck(card_id, VARIANT_ALT)
 
-#Make 'player_deck_alt' and 'player_deck_of' consistent with 'player_deck' and what is owned (e.g. after
+#Make 'player_deck_alt', 'player_deck_of' and 'player_deck_white' consistent with 'player_deck' and what is owned (e.g. after
 #loading a save or switching decks): never more variant copies than copies in the deck or copies owned.
 func sanitize_deck_alt():
 	if typeof(PlayerData.player_deck_alt) != TYPE_DICTIONARY:
 		PlayerData.player_deck_alt = {}
 	if typeof(PlayerData.player_deck_of) != TYPE_DICTIONARY:
 		PlayerData.player_deck_of = {}
+	if typeof(PlayerData.player_deck_white) != TYPE_DICTIONARY:
+		PlayerData.player_deck_white = {}
 	var used : Dictionary = {} #card_id -> deck copies already given a variant
 	for variant in VARIANTS:
 		var deck_variant : Dictionary = variant_deck(variant)
@@ -155,10 +170,10 @@ func sanitize_deck_alt():
 			if copies > 0:
 				fixed[card_id] = copies
 				used[card_id] = int(used.get(card_id, 0)) + copies
-		if variant == VARIANT_OF:
-			PlayerData.player_deck_of = fixed
-		else:
-			PlayerData.player_deck_alt = fixed
+		match variant:
+			VARIANT_OF: PlayerData.player_deck_of = fixed
+			VARIANT_WHITE: PlayerData.player_deck_white = fixed
+			_: PlayerData.player_deck_alt = fixed
 
 #How many overframes (Mega Rares) the player's deck has, all cards together
 func count_overframes_in_deck() -> int:
@@ -168,7 +183,7 @@ func count_overframes_in_deck() -> int:
 		total += int(PlayerData.player_deck_of[card_id])
 	return total
 
-#The variant of each copy of 'card_id' in the deck, in order: overframes first, then alternates, then normal
+#The variant of each copy of 'card_id' in the deck, in order: overframes first, then alternates, white cards and normal ones
 func deck_copy_variants(variants_left : Dictionary, card_id : String) -> String:
 	for variant in VARIANTS:
 		var left : Dictionary = variants_left[variant]
@@ -179,7 +194,7 @@ func deck_copy_variants(variants_left : Dictionary, card_id : String) -> String:
 
 #Copies of the variant counts, to be used up with deck_copy_variants()
 func new_variants_left() -> Dictionary:
-	return {VARIANT_OF : PlayerData.player_deck_of.duplicate(), VARIANT_ALT : PlayerData.player_deck_alt.duplicate()}
+	return {VARIANT_OF : PlayerData.player_deck_of.duplicate(), VARIANT_ALT : PlayerData.player_deck_alt.duplicate(), VARIANT_WHITE : PlayerData.player_deck_white.duplicate()}
 
 #The player's deck for a duel, as [card_id, variant] pairs
 func get_deck_entries() -> Array:
@@ -193,7 +208,7 @@ func get_deck_entries() -> Array:
 #---------------------------------------------------------------------------------------------------
 # Visuals
 #---------------------------------------------------------------------------------------------------
-#Which variant a duel card node is showing. The flags 'alt_id' / 'of_id' hold the card ID they apply to,
+#Which variant a duel card node is showing. The flags 'alt_id' / 'of_id' / 'white_id' hold the card ID they apply to,
 #so a card that changes into another one (fusion, effects) goes back to normal.
 func node_variant(card_node) -> String:
 	if card_node == null or not ("this_card_flags" in card_node):
@@ -204,6 +219,9 @@ func node_variant(card_node) -> String:
 	var alt_id = card_node.this_card_flags.get("alt_id", "")
 	if alt_id != "" and alt_id == card_node.this_card_id:
 		return VARIANT_ALT
+	var white_id = card_node.this_card_flags.get("white_id", "")
+	if white_id != "" and white_id == card_node.this_card_id:
+		return VARIANT_WHITE
 	return ""
 
 func node_is_alt(card_node) -> bool:
@@ -212,15 +230,19 @@ func node_is_alt(card_node) -> bool:
 func set_node_variant(card_node, card_id : String, variant : String):
 	card_node.this_card_flags["alt_id"] = card_id if variant == VARIANT_ALT else ""
 	card_node.this_card_flags["of_id"] = card_id if variant == VARIANT_OF else ""
+	card_node.this_card_flags["white_id"] = card_id if variant == VARIANT_WHITE else ""
 
 #Copies the variant flags of one duel card node to another
 func copy_node_variant(from_node, to_node):
 	to_node.this_card_flags["alt_id"] = from_node.this_card_flags.get("alt_id", "")
 	to_node.this_card_flags["of_id"] = from_node.this_card_flags.get("of_id", "")
+	to_node.this_card_flags["white_id"] = from_node.this_card_flags.get("white_id", "")
 
 var _alt_artwork_cache : Dictionary = {}
-func get_artwork(card_id : String, is_alt : bool) -> Texture:
-	if is_alt and has_alt_artwork(card_id):
+func get_artwork(card_id : String, variant : String) -> Texture:
+	if variant == VARIANT_WHITE and WhiteCards.can_be_white(card_id):
+		return WhiteCards.get_artwork(card_id)
+	if variant == VARIANT_ALT and has_alt_artwork(card_id):
 		if not _alt_artwork_cache.has(card_id):
 			_alt_artwork_cache[card_id] = load(ALT_ARTWORK_FOLDER + card_id + ".png")
 		return _alt_artwork_cache[card_id]
@@ -362,7 +384,7 @@ func get_foil_material(part : String) -> ShaderMaterial:
 	if _foil_materials.empty():
 		var shader = Shader.new()
 		shader.code = FOIL_SHADER_CODE
-		var rainbow : ImageTexture = _create_rainbow_texture()
+		var rainbow : ImageTexture = get_rainbow_texture()
 		for new_part in ["artwork", "frame", "summon"]:
 			var material = ShaderMaterial.new()
 			material.shader = shader
@@ -377,6 +399,13 @@ func get_foil_material(part : String) -> ShaderMaterial:
 			material.set_shader_param("mask_radius", 0.4 if new_part == "summon" else 0.0) #same circle as card_node's own mask (amt/2.5)
 			_foil_materials[new_part] = material
 	return _foil_materials[part]
+
+#FOIL_COLORS as a 1 pixel tall texture, also used by the white cards
+var _rainbow_texture : ImageTexture
+func get_rainbow_texture() -> ImageTexture:
+	if _rainbow_texture == null:
+		_rainbow_texture = _create_rainbow_texture()
+	return _rainbow_texture
 
 func _create_rainbow_texture() -> ImageTexture:
 	var width : int = 256

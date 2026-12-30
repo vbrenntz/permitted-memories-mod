@@ -45,15 +45,18 @@ func update_card_information(card_id : String):
 	#The only basic ones are setting the card Artwork and Attribute
 	#Alternate cards (see alt_cards.gd) get their own artwork here and their foil at the end of this function
 	var variant : String = AltCards.node_variant(self)
-	var is_alt : bool = variant == AltCards.VARIANT_ALT
-	var artwork_texture : Texture = AltCards.get_artwork(card_id, is_alt)
+	var artwork_texture : Texture = AltCards.get_artwork(card_id, variant)
 	$card_design/artwork.texture = artwork_texture
 	$summon_controls/faceup_summon/artwork.texture = artwork_texture
 	if not summon_art_material_saved:
 		summon_art_default_material = $summon_controls/faceup_summon/artwork.material
 		summon_art_material_saved = true
-	if is_alt:
+	#the summon art keeps the same size on screen, whatever the size of the image
+	$summon_controls/faceup_summon/artwork.scale = Vector2(0.5, 0.5) * 258.0 / artwork_texture.get_width() if variant == AltCards.VARIANT_WHITE else Vector2(0.5, 0.5)
+	if variant == AltCards.VARIANT_ALT:
 		$summon_controls/faceup_summon/artwork.material = AltCards.get_foil_material("summon")
+	elif variant == AltCards.VARIANT_WHITE:
+		$summon_controls/faceup_summon/artwork.material = WhiteCards.get_art_material(card_id, true)
 	else:
 		$summon_controls/faceup_summon/artwork.material = summon_art_default_material
 	$card_design/attribute.texture = load("res://_resources/_attributes/" + this_card.attribute + ".png")
@@ -177,6 +180,7 @@ func update_card_information(card_id : String):
 	#Overframe design (or back to the normal one), see overframes.gd
 	Overframes.apply_design($card_design, card_id, variant == AltCards.VARIANT_OF)
 	AltCards.apply_design($card_design, variant) #alternate foil, see alt_cards.gd
+	WhiteCards.apply_design($card_design, card_id, variant == AltCards.VARIANT_WHITE) #white card, see white_cards.gd
 	
 	#Show or hide card_back based on 'is_facedown' flag
 	if this_card_flags.is_facedown == true:
