@@ -2977,7 +2977,7 @@ var card_list = {
 	"card_name": "Blue-Eyes White Dragon",
 	"attribute": "light",
 	"level": 8,
-	"atk": 3000,
+	"atk": 3001,
 	"def": 2500,
 	"type": "dragon",
 	"count_as": null,
@@ -25626,5 +25626,19 @@ var card_list = {
 		["on_summon", "summon_friend", 1593]
 	],
 	"passcode": "28331069"
+  },
+  "02000": {
+	"card_name": "Number C6: Chronomaly Chaos Atlandis",
+	"attribute": "light",
+	"level": 7,
+	"atk": 3300,
+	"def": 3300,
+	"type": "machine",
+	"count_as": "xyz",
+	"effect": [
+		"on_defend",
+		"no_damage"
+	],
+	"passcode": "06387204"
   }
 }
