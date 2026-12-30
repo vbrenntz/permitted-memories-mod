@@ -19,7 +19,8 @@ const BUILT_IN_REVISION : int = 1798399294
 const BUILT_IN_HASH : String = "fd1359413fc7aad941bf8a7e3e4bc9cfb8c08238f621842081ec54f262bebdb0"
 
 #File: MAGIC, signature of everything after it, IV, AES-256-CBC of {"revision" : int, "decks" : list_of_decks,
-#"cards" : {ID : entry of card_list.gd + "art" : SHA-256 of its artwork}, "pool" : new cards in general_card_pool}
+#"cards" : {ID : entry of card_list.gd + "art" : SHA-256 of its artwork}, "pool" : new cards in general_card_pool,
+#"images" : {"alternate/ID" : SHA-256}, "overframe_effects" : {ID : "overframe_effect" of card_list.gd}}
 const MAGIC : String = "PMDECKS1"
 const SIGNATURE_SIZE : int = 256
 const IV_SIZE : int = 16

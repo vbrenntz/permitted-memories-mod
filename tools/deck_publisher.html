@@ -30,7 +30,7 @@ ul, ol { margin: 6px 0; padding-left: 20px; }
 </head>
 <body>
 <h1>Deck and card publisher</h1>
-<p class="hint">Sends the NPC decks and drop lists of <code>_scripts/npc_decks.gd</code> and the new cards of <code>_scripts/card_list.gd</code>, with their artwork, to the exes players already have. Make and save your changes first, then publish here.</p>
+<p class="hint">Sends the NPC decks and drop lists of <code>_scripts/npc_decks.gd</code> and the new cards of <code>_scripts/card_list.gd</code>, with their artwork, plus new alternates and overframes of any card, to the exes players already have. Make and save your changes first, then publish here.</p>
 <div class="bar"><span id="state">No mod folder selected yet.</span><button id="connect" class="main">Choose mod folder…</button></div>
 
 <section id="keySection" hidden>
@@ -66,6 +66,7 @@ const toBase64 = buffer => btoa(Array.from(new Uint8Array(buffer), b => String.f
 const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const pad = id => String(id).padStart(5, "0");
 let root = null, remembered = null, busy = false, seen = "";
+let imageFolders = []; // alternate, overframe
 let artPaths = []; // artworks of the new cards, watched by check()
 let current = null; // {decks, names, live, gameSource, privateKey}
 
@@ -160,6 +161,9 @@ async function readNewCards(all, first) {
   // A spell's effect is explained by its type, a monster's by its trigger and its name
   const effectName = (c, e) => [c.attribute === "spell" || c.attribute === "trap" ? c.type : "monster", ...e.slice(0, 2).filter(v => typeof v === "string")].join(" ");
   const effects = new Set(old.flatMap(c => effectsOf(c).map(e => effectName(c, e))));
+  const checkEffects = (card, title) => {
+    for (const e of effectsOf(card)) if (!effects.has(effectName(card, e))) problems.push([`no older card uses the effect "${e.slice(0, 2).join(" ")}". If its code is new, it does nothing in the exes players have.`, false, title]);
+  };
 
   const ids = Object.keys(all).filter(id => id >= first).sort();
   let expected = Number(first);
@@ -173,19 +177,63 @@ async function readNewCards(all, first) {
     if (!attributes.has(card.attribute)) bad(`"${card.attribute}" isn't an attribute the exes have.`);
     if (!types.has(card.type)) bad(`"${card.type}" isn't a type the exes have.`);
     if (card.count_as !== null && !kinds.has(card.count_as) && !types.has(card.count_as)) bad(`"${card.count_as}" isn't something the exes can count it as.`);
-    for (const e of effectsOf(card)) if (!effects.has(effectName(card, e))) problems.push([`no older card uses the effect "${e.slice(0, 2).join(" ")}". If its code is new, it does nothing in the exes players have.`, false, title]);
+    checkEffects(card, title);
 
     const file = await optional(fileAt(ART + id + ".png"));
     if (!file) { bad(`its artwork is missing (${ART}${id}.png).`); continue; }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if ([137, 80, 78, 71].some((b, i) => bytes[i] !== b)) { bad(`${id}.png isn't a real PNG image.`); continue; }
-    if (bytes.length > 2 * 1024 * 1024) { bad(`${id}.png is bigger than 2 MB.`); continue; }
-    const size = new DataView(bytes.buffer), width = size.getUint32(16), height = size.getUint32(20);
-    if (width !== 258 || height !== 258) bad(`${id}.png is ${width}x${height}, card artworks are 258x258.`);
+    const bytes = await readPng(file, id, false, bad);
+    if (!bytes) continue;
     cards[id] = { ...card, art: await sha256(bytes) };
     files[id] = bytes;
   }
-  return { cards, files, problems };
+  return { cards, files, problems, checkEffects };
+}
+async function readPng(file, name, overframe, bad) { // null if the game can't use it
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if ([137, 80, 78, 71].some((b, i) => bytes[i] !== b)) return bad(`${name}.png isn't a real PNG image.`), null;
+  if (bytes.length > 4 * 1024 * 1024) return bad(`${name}.png is bigger than 4 MB.`), null;
+  const size = new DataView(bytes.buffer), width = size.getUint32(16), height = size.getUint32(20);
+  if (overframe && Math.abs(width / height - 329 / 480) > 0.01) bad(`${name}.png is ${width}x${height}. Overframes have the shape of a card, like 658x960.`);
+  if (!overframe && (width !== 258 || height !== 258)) bad(`${name}.png is ${width}x${height}, card artworks are 258x258.`);
+  return bytes;
+}
+
+// ===== Alternates and overframes, of any card =====
+async function listImages(folders) { // their names, like "alternate/00240"
+  const found = [];
+  for (const folder of folders) {
+    const dir = await optional((async () => { let d = root; for (const part of (ART + folder).split("/")) d = await d.getDirectoryHandle(part); return d; })());
+    if (dir) for await (const file of dir.keys()) if (/\.png$/i.test(file)) found.push(folder + "/" + file.replace(/\.png$/i, ""));
+  }
+  return found.sort();
+}
+// The images the first exe didn't have, and the effects those overframes need in cards from before FIRST_ONLINE_CARD
+async function readNewImages(all, firstCard, firstImages, liveImages, checkEffects) {
+  const images = {}, files = {}, overframeEffects = {}, problems = [];
+  const names = await listImages(Object.keys(firstImages));
+  for (const name of names) {
+    const [folder, id] = name.split("/"), card = all[id], title = card ? `${card.card_name} (${id})` : name, bad = text => problems.push([text, true, title]);
+    const file = await fileAt(ART + name + ".png"), hash = await sha256(await file.arrayBuffer());
+    if (hash === firstImages[folder][id] && !liveImages[name]) continue;
+    if (!card) { bad(`no card has the ID "${id}". Images are named after the card's 5-digit ID.`); continue; }
+    if (card.attribute === "spell" || card.attribute === "trap") { bad(`only monsters can have an ${folder}.`); continue; }
+    const bytes = await readPng(file, name, folder === "overframe", bad);
+    if (!bytes) continue;
+    images[name] = hash; files[name] = bytes;
+    if (folder === "overframe" && id < firstCard && card.overframe_effect) { overframeEffects[id] = card.overframe_effect; checkEffects(card, title); }
+  }
+  for (const name in liveImages) if (!names.includes(name)) problems.push([`${ART}${name}.png was already published, so players may own it. Put it back.`, true, all[name.split("/")[1]]?.card_name || name]);
+  return { images, files, overframeEffects, problems };
+}
+function findImageChanges(live, images, overframeEffects, firstImages, names) {
+  const found = [], label = id => `${names[id]} (${id})`;
+  for (const name in images) {
+    const [folder, id] = name.split("/");
+    if (live.images?.[name] !== images[name]) found.push([label(id), (live.images?.[name] || firstImages[folder][id] ? "changed " : "new ") + folder]);
+  }
+  for (const id in overframeEffects) if (live.images?.["overframe/" + id] && JSON.stringify(live.overframe_effects?.[id]) !== JSON.stringify(overframeEffects[id])) found.push([label(id), "changed overframe effect"]);
+  for (const id in live.overframe_effects) if (!overframeEffects[id]) found.push([label(id), "overframe effect removed"]);
+  return found;
 }
 function findCardChanges(before, after) { // [card, text]
   const found = [];
@@ -263,16 +311,20 @@ async function refresh() {
   const cardSource = await readText(CARDS);
   const decks = readVar(await readText(DECKS), "list_of_decks", "npc_decks.gd"), allCards = readVar(cardSource, "card_list", "card_list.gd");
   const names = Object.fromEntries(Object.entries(allCards).map(([id, card]) => [id, card.card_name]));
-  const first = readConst(await readText(CARDS_GAME), "FIRST_ONLINE_CARD");
+  const cardsGame = await readText(CARDS_GAME), first = readConst(cardsGame, "FIRST_ONLINE_CARD"), firstImages = readVar(cardsGame, "FIRST_IMAGES", "live_cards.gd");
+  imageFolders = Object.keys(firstImages);
   artPaths = Object.keys(allCards).filter(id => id >= first).map(id => ART + id + ".png");
-  const { cards, files, problems: cardProblems } = await readNewCards(allCards, first);
+  const { cards, files, problems: cardProblems, checkEffects } = await readNewCards(allCards, first);
   const pool = readVar(cardSource, "general_card_pool", "card_list.gd").filter(id => id >= first && allCards[id]);
   const liveFile = await optional(fileAt(LIVE));
   const live = liveFile && await readFile(new Uint8Array(await liveFile.arrayBuffer()), publicText, secret);
   const liveCards = live && live.cards || {}, livePool = live && live.pool || [];
   for (const id in liveCards) if (!allCards[id]) cardProblems.push(["it was already published, so players may own it. Put it back in card_list.gd.", true, `${liveCards[id].card_name} (${id})`]);
-  const problems = [...cardProblems, ...findProblems(decks, names)], blocked = problems.some(p => p[1]);
-  const cardChanges = findCardChanges(liveCards, cards);
+  const newImages = await readNewImages(allCards, first, firstImages, live && live.images || {}, checkEffects);
+  const { images, overframeEffects } = newImages;
+  Object.assign(files, newImages.files);
+  const problems = [...cardProblems, ...newImages.problems, ...findProblems(decks, names)], blocked = problems.some(p => p[1]);
+  const cardChanges = [...findCardChanges(liveCards, cards), ...findImageChanges(live || {}, images, overframeEffects, firstImages, names)];
   const poolChanged = JSON.stringify(pool) !== JSON.stringify(livePool);
   if (poolChanged) cardChanges.push(["General card pool", "new cards in it: " + (pool.map(id => names[id]).join(", ") || "none")]);
   const changes = [...cardChanges, ...(live ? findChanges(live.decks, decks, names) : [])];
@@ -285,15 +337,16 @@ async function refresh() {
     : !changed ? "Everything is already published" : changes.length ? "Changes since the last time you published" : "Only the order of the cards changed";
   $("publish").disabled = blocked || !changed;
   if (changed) { $("next").hidden = true; if ($("message").className === "good") setMessage(""); }
-  current = { decks, cards, files, pool, live, gameSource, privateKey, secret };
+  current = { decks, cards, files, pool, images, overframeEffects, live, gameSource, privateKey, secret };
 }
 // Reads everything again whenever one of the files is saved
 async function check(force) {
   if (!root || busy) return;
   busy = true;
   try {
-    const files = await Promise.all([DECKS, GAME, CARDS, CARDS_GAME, LIVE, PRIVATE_KEY, ...artPaths].map(p => optional(fileAt(p))));
-    const now = files.map(f => f ? f.lastModified + ":" + f.size : "-").join();
+    const images = (await listImages(imageFolders)).map(name => ART + name + ".png");
+    const files = await Promise.all([DECKS, GAME, CARDS, CARDS_GAME, LIVE, PRIVATE_KEY, ...artPaths, ...images].map(p => optional(fileAt(p))));
+    const now = files.map(f => f ? f.lastModified + ":" + f.size : "-").join() + images;
     if (force || now !== seen) { seen = now; await refresh(); if ($("message").className === "bad") setMessage(""); }
   } catch (e) { current = null; $("publishSection").hidden = true; setMessage(e.message, "bad"); }
   finally { busy = false; }
@@ -321,14 +374,14 @@ $("publish").onclick = () => run(async () => {
   await refresh(); // the files may have changed since they were last read
   if (!current || $("publish").disabled) return;
   if (!await isKeyIgnored()) throw new Error(`Add a line with ${PRIVATE_KEY} to .gitignore first, so the key never gets pushed to GitHub.`);
-  const { decks, cards, files, pool, live, privateKey, secret } = current;
+  const { decks, cards, files, pool, images, overframeEffects, live, privateKey, secret } = current;
   const revision = Math.max(Math.floor(Date.now() / 1000), (live ? live.revision : 0) + 1);
   const source = setConst(setConst(current.gameSource, "BUILT_IN_REVISION", revision), "BUILT_IN_HASH", await decksHash(decks));
   for (const id in files) {
     const copy = await optional(fileAt(LIVE_ART + id + ".png"));
-    if (!copy || await sha256(await copy.arrayBuffer()) !== cards[id].art) await write(LIVE_ART + id + ".png", files[id]);
+    if (!copy || await sha256(await copy.arrayBuffer()) !== (images[id] || cards[id].art)) await write(LIVE_ART + id + ".png", files[id]);
   }
-  await write(LIVE, await makeFile({ revision, decks, cards, pool }, privateKey, secret));
+  await write(LIVE, await makeFile({ revision, decks, cards, pool, images, overframe_effects: overframeEffects }, privateKey, secret));
   await write(GAME, source);
   setMessage("Saved to the live folder. Now send it to the players:", "good");
   $("next").hidden = false;
