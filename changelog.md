@@ -1,8 +1,9 @@
 # Changelog
 
 ## New cards without a new exe
-- New cards, and new alternates, overframes and white cards of any card, download by themselves when the game opens, together with the NPC decks. Offline, the game uses the ones it already downloaded.
-- tools/deck_publisher.html publishes them. New effects, fusion recipes and changes to older cards still need a new exe.
+- New cards, changes to any card (stats, effect, artwork), new alternates, overframes and white cards, and fusion recipes download by themselves when the game opens, together with the NPC decks. Offline, the game uses the ones it already downloaded.
+- tools/deck_publisher.html publishes them. New effects and new NPCs still need a new exe.
+- The artwork of the alternates has the same glitter as the white cards.
 
 ## NPC decks and drop lists without a new exe
 - The game downloads the latest NPC decks and drop lists from GitHub when it opens. Offline, it uses the last ones it downloaded, or the ones inside the exe.
