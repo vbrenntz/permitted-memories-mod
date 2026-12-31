@@ -58,6 +58,7 @@ func start_player_turn():
 	
 	#Reset other properties just for safety
 	get_node("../../").put_middle_card_in_hand()
+	GAME_LOGIC.GAME_PHASE = "draw_phase" #the line above says the hand is ready, but there are no cards in it yet
 	
 	#Reset properties related to fusion_order, in case there's any leftover information
 	fusion_order.clear()
@@ -88,6 +89,12 @@ func start_player_turn():
 	$player_timer.start(0.2); yield($player_timer, "timeout")
 	#yield(get_tree().create_timer(0.2), "timeout")
 	#print("player_logic.gd initial timeout!")
+	
+	#Nightmare Wheel
+	GAME_LOGIC.update_wheels()
+	yield(GAME_LOGIC.wheels_damage("player"), "completed")
+	if GAME_LOGIC.game_end_defined:
+		return
 	
 	#Start player turn with his Draw Phase
 	player_draw_phase()
@@ -130,6 +137,7 @@ func player_draw_phase():
 	var waiting_time : float = 0.3 #in seconds
 	get_node("../../player_hand/").show()
 	get_node("../../").show_player_entire_hand()
+	GAME_LOGIC.GAME_PHASE = "draw_phase" #the line above already allows clicks. Playing a card before the draw is over would freeze the turn
 	
 	for i in range(5):#-cards_to_pull, 5):                                      <-------- this was hidden so every turn all cards are animated in hand
 		var card_node_to_animate = get_node("../../player_hand/card_" + String(i))
@@ -152,6 +160,10 @@ func player_draw_phase():
 		#Animate the deck counter
 		if i < cards_to_pull:
 			get_node("../../user_interface/top_info_box/player_info/deck").text = String(int(get_node("../../user_interface/top_info_box/player_info/deck").text) - 1)
+	
+	#Solemn Wishes
+	if cards_to_pull > 0:
+		yield(GAME_LOGIC.gain_from_drawing("player"), "completed")
 	
 	#Show the button to look at the other side of the field
 	get_node("../..").toggle_visibility_of_change_field_view_button()
@@ -325,6 +337,8 @@ func remove_card_from_hand(card_node):
 		player_hand.remove(index)
 		player_hand_alt.remove(index)
 
+var equips_used_in_fusion : int = 0 #spells activated by the current play, for Curse of Darkness
+
 func call_fusion_logic(passing_field_slot_to_summon):
 	#SETUP the dummy node that will be keeping the fusion results information
 	var fusion_result = $fusion_animation/fusion_result_card
@@ -389,6 +403,7 @@ func call_fusion_logic(passing_field_slot_to_summon):
 			
 			#"Fusing" with an Equip card will actually count as spelltrap activation
 			GAME_LOGIC.get_node("player_logic").spelltrap_count += 1
+			equips_used_in_fusion += 1
 			
 			#Safeguard reset of status if the result ISN'T the same monster that was equipped
 			if fusion_result.this_card_id != monster_is.this_card_id:
@@ -483,10 +498,17 @@ func summon_final_card(final_card_to_summon, field_slot_to_summon):
 	
 	#Force traps to always be facedown!
 	if CardList.card_list[final_card_to_summon.this_card_id].attribute == "trap":
-		final_card_to_summon.this_card_flags.is_facedown = true
+		final_card_to_summon.this_card_flags.is_facedown = not CardList.is_continuous(final_card_to_summon.this_card_id) #continuous ones are the exception
 	#Sword of Revealing Light: monsters of a revealed player always land face up (fusion materials set face down included)
 	elif kind_of_card == "monster" and GAME_LOGIC.is_revealed("player"):
 		final_card_to_summon.this_card_flags.is_facedown = false
+	#Light of Intervention: a monster that would be set is summoned face up in defense position
+	var forced_to_defense : bool = kind_of_card == "monster" and final_card_to_summon.this_card_flags.is_facedown and not GAME_LOGIC.can_set_monsters()
+	if forced_to_defense:
+		final_card_to_summon.this_card_flags.is_facedown = false
+	#Anti-Spell Fragrance needs to know when a spell was set
+	if kind_of_card == "spelltrap":
+		final_card_to_summon.this_card_flags["set_turn"] = turn_count
 	
 	#Change the necessary flags to reflect the new card
 	node_slot_to_change.this_card_flags = final_card_to_summon.this_card_flags
@@ -501,6 +523,9 @@ func summon_final_card(final_card_to_summon, field_slot_to_summon):
 		node_slot_to_change.get_node("card_design").rect_rotation = 0
 		node_slot_to_change.get_node("combat_controls/defense_button").icon = load("res://_resources/scene_duel/button_def.png")
 
+	if forced_to_defense and node_slot_to_change.this_card_flags.is_defense_position == false:
+		node_slot_to_change.toggle_battle_position()
+	
 	#Check if it is to be placed with facedown
 	var card_back = node_slot_to_change.get_node("card_design/card_back")
 	if node_slot_to_change.this_card_flags.is_facedown == true:
@@ -554,6 +579,21 @@ func summon_final_card(final_card_to_summon, field_slot_to_summon):
 			break
 	
 	get_node("../effects").field_bonus(field_name)
+	GAME_LOGIC.update_wheels() #the card that was on this slot may be gone
+	
+	#Curse of Darkness: equips used straight from the hand
+	while equips_used_in_fusion > 0:
+		equips_used_in_fusion -= 1
+		yield(GAME_LOGIC.punish_activation("spell", "player"), "completed")
+	
+	#Adhesion Trap Hole
+	if kind_of_card == "monster":
+		var summon_trap = GAME_LOGIC.find_summon_trap(node_slot_to_change)
+		if summon_trap != null:
+			yield(GAME_LOGIC.spring_summon_trap(summon_trap, node_slot_to_change), "completed")
+	
+	if GAME_LOGIC.game_end_defined:
+		return
 	
 	#If it's facedown, do an extra animation of card back transparency toggling
 	if node_slot_to_change.this_card_flags.is_facedown == true:

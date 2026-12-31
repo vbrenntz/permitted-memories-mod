@@ -130,7 +130,7 @@ func update_card_information(card_id : String):
 			if this_card.type != this_card.attribute:
 				$card_design/spelltrap_features/type_of_spelltrap.text = this_card.type + " " + this_card.attribute + " card"
 			else:
-				$card_design/spelltrap_features/type_of_spelltrap.text = this_card.attribute + " card"
+				$card_design/spelltrap_features/type_of_spelltrap.text = ("continuous " if CardList.is_continuous(card_id) else "") + this_card.attribute + " card"
 			
 		_: 
 			if this_card.count_as == "link" or this_card.count_as == "xyz":
@@ -309,8 +309,12 @@ func _on_card_node_button_up():
 				
 				#Show Summon Controls
 				$summon_controls.show()
-				if CardList.card_list[this_card_id].attribute == "trap": $summon_controls/faceup_summon.hide()
+				#Continuous traps can only be played face up, all the others can only be set
+				if CardList.card_list[this_card_id].attribute == "trap" and not CardList.is_continuous(this_card_id): $summon_controls/faceup_summon.hide()
 				else: $summon_controls/faceup_summon.show()
+				$summon_controls/facedown_summon.visible = not CardList.is_continuous(this_card_id)
+				$summon_controls/faceup_summon.modulate = Color(1, 1, 1, 0.3) if is_faceup_play_blocked() else Color(1, 1, 1, 1)
+				$summon_controls/fusion_summon.modulate = Color(1, 1, 1, 0.3) if is_spell_slowed() else Color(1, 1, 1, 1)
 				#Sword of Revealing Light: monsters can only be summoned face up (spells/traps can still be set)
 				if is_facedown_summon_blocked(): $summon_controls/facedown_summon.modulate = Color(1, 1, 1, 0.3)
 				else: $summon_controls/facedown_summon.modulate = Color(1, 1, 1, 1)
@@ -353,6 +357,14 @@ func _on_card_node_button_up():
 					#Call battle phase now that both cards are defined
 					GAME_LOGIC.do_battle(GAME_LOGIC.card_ready_to_attack, GAME_LOGIC.card_ready_to_defend)
 			
+			#The player is choosing the monster Nightmare Wheel will hold (see game_logic.gd)
+			elif GAME_LOGIC.GAME_PHASE == "choosing_wheel_target":
+				if self in GAME_LOGIC.get_wheel_targets("enemy"):
+					SoundControl.play_sound("poc_decide")
+					GAME_LOGIC.emit_signal("wheel_target_chosen", self)
+				else:
+					SoundControl.play_sound("poc_unable")
+			
 			#What to do when effects.gd activated an equip card from the field and is waiting for the player to pick it's target
 			elif GAME_LOGIC.GAME_PHASE == "activating_equip_from_field":
 				if self.get_parent().get_name().find("player") != -1: #can only click on your own card
@@ -386,13 +398,14 @@ func show_card_combat_controls():
 		$combat_controls/defense_button.hide()
 		if CardList.card_list[this_card_id].attribute != "trap":
 			$combat_controls/activate_button.show()
+			$combat_controls/activate_button.modulate = Color(1, 1, 1, 0.3) if GAME_LOGIC.is_spell_waiting(self) else Color(1, 1, 1, 1)
 	#If the card has already battled, the Attacking button should have it's oppacity reduced to indicate it can't battle again
-	if this_card_flags.has_battled or this_card_flags.is_defense_position == true or GAME_LOGIC.is_attack_locked("player"):
+	if this_card_flags.has_battled or this_card_flags.is_defense_position == true or GAME_LOGIC.is_attack_locked("player") or GAME_LOGIC.is_held_by_wheel(self):
 		$combat_controls/attack_button.modulate = Color(1,1,1, 0.3)
 	else:
 		$combat_controls/attack_button.modulate = Color(1,1,1, 1)
 	#If the card has already battled, fade out the change battle position button
-	if this_card_flags.has_battled:
+	if this_card_flags.has_battled or GAME_LOGIC.is_held_by_wheel(self):
 		$combat_controls/defense_button.modulate = Color(1,1,1, 0.3)
 	else:
 		$combat_controls/defense_button.modulate = Color(1,1,1, 1)
@@ -588,8 +601,21 @@ func reduce_button(button_to_reduce):
 #-------------------------------------------------------------------------------
 onready var PLAYER_LOGIC = GAME_LOGIC.get_child(0)
 
+#Anti-Spell Fragrance: spells can only be set, not played face up nor used on another card from the hand
+func is_spell_slowed() -> bool:
+	return CardList.card_list[this_card_id].attribute == "spell" and GAME_LOGIC.are_spells_slowed()
+
+func is_faceup_play_blocked() -> bool:
+	if CardList.is_continuous(this_card_id) and CardList.card_list[this_card_id].effect[0] == "nightmare_wheel" and GAME_LOGIC.get_wheel_targets("enemy").empty():
+		return true #Nightmare Wheel needs a monster to hold
+	return is_spell_slowed()
+
 func _on_fusion_summon_button_up():
 	if GAME_LOGIC.GAME_PHASE == "card_options":
+		if is_spell_slowed() and !PLAYER_LOGIC.fusion_order.has(scene_root.card_in_the_middle):
+			SoundControl.play_sound("poc_unable")
+			return
+		
 		#Add the 'card_node' to the Fusion Order list
 		if !PLAYER_LOGIC.fusion_order.has(scene_root.card_in_the_middle):
 			SoundControl.play_sound("poc_cursor")
@@ -626,6 +652,9 @@ func remove_a_card_from_fusion_order(card_to_remove):
 
 #-------------------------------------------------------------------------------
 func _on_faceup_summon_button_up():
+	if is_faceup_play_blocked():
+		SoundControl.play_sound("poc_unable")
+		return
 	SoundControl.play_sound("poc_decide")
 	var card_to_summon : Node = self
 	
@@ -642,6 +671,9 @@ func _on_facedown_summon_button_up():
 	if is_facedown_summon_blocked():
 		SoundControl.play_sound("poc_unable")
 		return #Sword of Revealing Light: only face-up summons
+	if is_spell_slowed() and PLAYER_LOGIC.fusion_order.size() > 0 and PLAYER_LOGIC.fusion_order != [self]:
+		SoundControl.play_sound("poc_unable")
+		return #Anti-Spell Fragrance: this would use the spell on the other cards right away
 	SoundControl.play_sound("poc_decide")
 	var card_to_summon : Node = self
 	this_card_flags.is_facedown = true #at first, it's flagged to be faced down. If it is or not by the end is decided by player_logic.gd
@@ -655,7 +687,7 @@ func _on_facedown_summon_button_up():
 #-------------------------------------------------------------------------------
 func _on_defense_button_button_up(): #This is actually Defense AND Attack button, it just changes functions when needed
 	#Toggle monster battle position if it hasn't battled this turn
-	if this_card_flags.has_battled == false:
+	if this_card_flags.has_battled == false and not GAME_LOGIC.is_held_by_wheel(self):
 		toggle_battle_position()
 
 func toggle_battle_position():
@@ -682,6 +714,9 @@ func _on_attack_button_button_up():
 	if GAME_LOGIC.is_attack_locked("player"):
 		SoundControl.play_sound("poc_unable")
 		return #Sword of Revealing Light: the player can't attack this turn
+	if GAME_LOGIC.is_held_by_wheel(self):
+		SoundControl.play_sound("poc_unable")
+		return #Nightmare Wheel
 	
 	SoundControl.play_sound("poc_move")
 	
@@ -696,6 +731,9 @@ func _on_attack_button_button_up():
 
 var unique_spelltrap_activation = false
 func _on_activate_button_button_up():
+	if GAME_LOGIC.is_spell_waiting(self):
+		SoundControl.play_sound("poc_unable")
+		return #Anti-Spell Fragrance: it was set this turn
 	if unique_spelltrap_activation == false:
 		unique_spelltrap_activation = true
 	

@@ -6,6 +6,10 @@ var general_card_pool = ["00000", "00001", "00002", "00003", "00004", "00005", "
 #Cards a deck can only have 1 copy of (Exodia pieces and a few others)
 var deck_limited_ids = ["01604", "01631", "01579", "01810", "01811", "01812", "01813", "01814"]
 
+#Cards that only the Insanity reward gives (see give_all_cards() in modifiers.gd): Horakhty, the Creator of Light.
+#Draft Mode never offers them or lets anyone fuse them, and they can't be picked as the reward of the other modifiers.
+var insanity_only_ids = ["01817"]
+
 #MULTIPLE EFFECTS (OVERFRAMES ONLY)
 #Every card keeps its normal "effect", like ["on_summon", "friends_power_up", 300].
 #A card can also have an optional "overframe_effect". Only the overframe version of the card uses it, and it can be
@@ -20,6 +24,11 @@ func _ready():
 	for card_id in card_list.keys():
 		if is_effect_list(card_list[card_id].effect):
 			print("WARNING: card ", card_id, " has a list of effects in \"effect\". Multiple effects only work in \"overframe_effect\", so this card's effect is ignored.")
+
+#Spells and traps that stay face up on the field, with their effect going, until they are destroyed: ["effect", "continuous", ...]
+func is_continuous(card_id : String) -> bool:
+	var card : Dictionary = card_list[card_id]
+	return card.attribute in ["spell", "trap"] and card.effect.size() > 1 and typeof(card.effect[1]) == TYPE_STRING and card.effect[1] == "continuous"
 
 func is_effect_list(effect : Array) -> bool:
 	return effect.size() > 0 and typeof(effect[0]) == TYPE_ARRAY
@@ -25640,5 +25649,177 @@ var card_list = {
 		"no_damage"
 	],
 	"passcode": "06387204"
+  },
+  "02001": {
+	"card_name": "Anti-Spell Fragrance",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"anti_spell",
+		"continuous"
+	],
+	"passcode": "58921041"
+  },
+  "02002": {
+	"card_name": "Curse of Darkness",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"curse_of_darkness",
+		"continuous",
+		1000
+	],
+	"passcode": "84970821"
+  },
+  "02003": {
+	"card_name": "Chain Burst",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"chain_burst",
+		"continuous",
+		1000
+	],
+	"passcode": "48276469"
+  },
+  "02004": {
+	"card_name": "Light of Intervention",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"light_of_intervention",
+		"continuous"
+	],
+	"passcode": "62867251"
+  },
+  "02005": {
+	"card_name": "Royal Decree",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"royal_decree",
+		"continuous"
+	],
+	"passcode": "51452091"
+  },
+  "02006": {
+	"card_name": "Nightmare Wheel",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"nightmare_wheel",
+		"continuous",
+		500
+	],
+	"passcode": "54704216"
+  },
+  "02007": {
+	"card_name": "Solemn Wishes",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"solemn_wishes",
+		"continuous",
+		500
+	],
+	"passcode": "35346968"
+  },
+  "02008": {
+	"card_name": "Spirit Barrier",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"spirit_barrier",
+		"continuous"
+	],
+	"passcode": "53239672"
+  },
+  "02009": {
+	"card_name": "Adhesion Trap Hole",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"adhesion_trap_hole"
+	],
+	"passcode": "62325062"
+  },
+  "02010": {
+	"card_name": "Cemetary Bomb",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"cemetary_bomb",
+		"non_interrupt_battle",
+		100
+	],
+	"passcode": "51394546"
+  },
+  "02011": {
+	"card_name": "Dark Spirit of the Silent",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"dark_spirit"
+	],
+	"passcode": "93599951"
+  },
+  "02012": {
+	"card_name": "Just Desserts",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"just_desserts",
+		"non_interrupt_battle",
+		500
+	],
+	"passcode": "24068492"
   }
 }

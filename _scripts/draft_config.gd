@@ -41,19 +41,22 @@ const RARITY_WEIGHTS : Dictionary = {
 #---------------------------------------------------------------------------------------------------
 # Card pool
 #---------------------------------------------------------------------------------------------------
-#The pool is every card that appears in any NPC's drop list in npc_decks.gd. A card's rarity is the
-#one most NPCs list it under (ties go to the higher rarity).
+#The pool is every card in card_list.gd, so new cards are in the draft as soon as they exist (downloaded
+#ones too). Only Tokens and CardList.insanity_only_ids (Horakhty) are left out.
+#A card's rarity is the one most NPCs list it under in npc_decks.gd (ties go to the higher rarity).
+#Cards that no NPC lists get one from their strength, see DraftMode.estimate_rarity().
+const INCLUDE_EVERY_CARD : bool = true #false = only the cards in the NPC lists
 
 #Card IDs that are never offered in the draft, e.g. ["01810", "01811"]
 const EXCLUDED_CARD_IDS : Array = []
 
-#Card IDs added to the pool even if no NPC lists them, with the rarity to use, e.g. {"00001": "R"}
+#Card IDs added to the pool even if INCLUDE_EVERY_CARD is off, with the rarity to use, e.g. {"00001": "R"}
 const EXTRA_CARDS : Dictionary = {}
 
 #Force a card's rarity in the draft, e.g. {"00240": "UR"}
 const RARITY_OVERRIDES : Dictionary = {}
 
-#Only use the drop lists of these NPCs to build the pool. Empty = every NPC.
+#Only use the drop lists of these NPCs to build the pool (INCLUDE_EVERY_CARD is ignored). Empty = every NPC.
 const POOL_FROM_NPCS : Array = []
 
 #---------------------------------------------------------------------------------------------------
@@ -102,6 +105,7 @@ static func as_dictionary() -> Dictionary:
 		"deck_size" : DECK_SIZE,
 		"max_copies_per_card" : MAX_COPIES_PER_CARD,
 		"rarity_weights" : RARITY_WEIGHTS.duplicate(),
+		"include_every_card" : INCLUDE_EVERY_CARD,
 		"excluded_card_ids" : EXCLUDED_CARD_IDS.duplicate(),
 		"extra_cards" : EXTRA_CARDS.duplicate(),
 		"rarity_overrides" : RARITY_OVERRIDES.duplicate(),

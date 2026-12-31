@@ -162,6 +162,15 @@ func get_card_text(card_id : String, single_effect = null, is_overframe : bool =
 					line1 = GameLanguage[card_on_CardList.effect[0]].part1[PlayerData.game_language] + String(card_on_CardList.effect[1]) + GameLanguage[card_on_CardList.effect[0]].part2[PlayerData.game_language]
 				"nutrient_z":
 					line1 = GameLanguage.nutrient_z.part1[PlayerData.game_language] + String(card_on_CardList.effect[1]) + GameLanguage.nutrient_z.part2[PlayerData.game_language] + String(card_on_CardList.effect[2]) + GameLanguage.nutrient_z.part3[PlayerData.game_language]
+				"dark_spirit", "adhesion_trap_hole":
+					line1 = GameLanguage[card_on_CardList.effect[0]][PlayerData.game_language]
+				"cemetary_bomb", "just_desserts":
+					line1 = GameLanguage[card_on_CardList.effect[0]].part1[PlayerData.game_language] + String(card_on_CardList.effect[2]) + GameLanguage[card_on_CardList.effect[0]].part2[PlayerData.game_language] + GameLanguage.trap_non_interrupt_extra_text[PlayerData.game_language]
+				#Continuous traps
+				"anti_spell", "light_of_intervention", "royal_decree", "spirit_barrier":
+					line1 = GameLanguage[card_on_CardList.effect[0]][PlayerData.game_language] + GameLanguage.continuous_extra_text[PlayerData.game_language]
+				"curse_of_darkness", "chain_burst", "solemn_wishes", "nightmare_wheel":
+					line1 = GameLanguage[card_on_CardList.effect[0]].part1[PlayerData.game_language] + String(card_on_CardList.effect[2]) + GameLanguage[card_on_CardList.effect[0]].part2[PlayerData.game_language] + GameLanguage.continuous_extra_text[PlayerData.game_language]
 				"destroy_attacker":
 					line1 = GameLanguage.destroy_attacker.basic_destroy[PlayerData.game_language] + "."
 					if card_on_CardList.effect[1] != 9999:

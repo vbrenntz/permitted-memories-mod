@@ -1386,6 +1386,99 @@ var transform_in_token = {
 	"en" : "Substitutes the opposing attacking Monster for a Token Copy with half it's power.",
 	"pt" : "Substitui o Monstro adversário atacante por uma Cópia Token com metade de seu poder."
 }
+#The traps that stay on the field (see "CONTINUOUS SPELLS AND TRAPS" in game_logic.gd)
+var continuous_extra_text = {
+	"en" : " (Stays on the Field until it's destroyed)",
+	"pt" : " (Fica no Campo até ser destruída)"
+}
+var choose_wheel_target = {
+	"en" : "Choose an enemy Monster to trap",
+	"pt" : "Escolha um Monstro inimigo para prender"
+}
+var anti_spell = {
+	"en" : "Spell cards have to be set first and can only be activated on their owner's next turn.",
+	"pt" : "Cartas Mágicas precisam ser baixadas primeiro e só podem ser ativadas no próximo turno do dono."
+}
+var curse_of_darkness = {
+	"part1" : {
+		"en" : "Each time a Spell card is activated, whoever activated it loses ",
+		"pt" : "Toda vez que uma carta Mágica é ativada, quem a ativou perde "
+	},
+	"part2" : {
+		"en" : " Life Points.",
+		"pt" : " Pontos de Vida."
+	},
+}
+var chain_burst = {
+	"part1" : {
+		"en" : "Each time another Trap card is activated, whoever activated it loses ",
+		"pt" : "Toda vez que outra carta Armadilha é ativada, quem a ativou perde "
+	},
+	"part2" : {
+		"en" : " Life Points.",
+		"pt" : " Pontos de Vida."
+	},
+}
+var light_of_intervention = {
+	"en" : "Monsters can't be set Face-Down. They are summoned Face-Up in Defense Position instead.",
+	"pt" : "Monstros não podem ser baixados com a Face para Baixo. Eles são invocados com a Face para Cima em Posição de Defesa."
+}
+var royal_decree = {
+	"en" : "Negates the effects of all other Trap cards on the Field.",
+	"pt" : "Nega os efeitos de todas as outras cartas Armadilha no Campo."
+}
+var nightmare_wheel = {
+	"part1" : {
+		"en" : "Choose an enemy Monster: it can't attack or change position. Your opponent loses ",
+		"pt" : "Escolha um Monstro inimigo: ele não pode atacar nem mudar de posição. Seu oponente perde "
+	},
+	"part2" : {
+		"en" : " Life Points at the start of each of your turns. Destroyed when that Monster leaves the Field.",
+		"pt" : " Pontos de Vida no início de cada turno seu. É destruída quando esse Monstro sai do Campo."
+	},
+}
+var solemn_wishes = {
+	"part1" : {
+		"en" : "Gain ",
+		"pt" : "Ganhe "
+	},
+	"part2" : {
+		"en" : " Life Points each turn when you draw.",
+		"pt" : " Pontos de Vida a cada turno quando você comprar cartas."
+	},
+}
+var spirit_barrier = {
+	"en" : "While you have a Monster on the Field, you take no Battle Damage.",
+	"pt" : "Enquanto você tiver um Monstro no Campo, você não sofre Dano de Batalha."
+}
+var adhesion_trap_hole = {
+	"en" : "When your opponent summons a Monster Face-Up, its original ATK is halved.",
+	"pt" : "Quando seu oponente invoca um Monstro com a Face para Cima, o ATK original dele é reduzido pela metade."
+}
+var cemetary_bomb = {
+	"part1" : {
+		"en" : "Your opponent loses ",
+		"pt" : "Seu oponente perde "
+	},
+	"part2" : {
+		"en" : " Life Points for each card out of their deck.",
+		"pt" : " Pontos de Vida para cada carta fora do deck dele."
+	},
+}
+var dark_spirit = {
+	"en" : "The opposing attacking Monster battles a random Monster on its own side instead. Needs 2 or more Monsters there.",
+	"pt" : "O Monstro adversário atacante batalha contra um Monstro aleatório do próprio lado. Precisa de 2 ou mais Monstros lá."
+}
+var just_desserts = {
+	"part1" : {
+		"en" : "Your opponent loses ",
+		"pt" : "Seu oponente perde "
+	},
+	"part2" : {
+		"en" : " Life Points for each Monster they have.",
+		"pt" : " Pontos de Vida para cada Monstro que ele tiver."
+	},
+}
 var fire_darts = {
 	"en" : "Roll a dice and deal Life Point Damage to your opponent equal to 300 times the dice result.",
 	"pt" : "Rola um dado e reduz os Pontos de Vida do seu oponent por 300 vezes o resultado do dado."

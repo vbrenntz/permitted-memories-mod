@@ -21,16 +21,25 @@ func effect_activation(card_node : Node, type_of_activation : String, only_names
 	
 	return effect_return 
 
+#Monsters with ignore_spelltrap (alone or as part of ignore_effects_gods)
+func ignores_traps(attacking_card : Node) -> bool:
+	if ((CardList.has_effect(attacking_card.this_card_id, attacking_card, 1, ["ignore_spelltrap"])) if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 1 and CardList.card_list[attacking_card.this_card_id].effect[1] == "ignore_spelltrap")):
+		return true
+	elif ((CardList.find_effect(attacking_card.this_card_id, attacking_card, 1, ["ignore_effects_gods"]).size() > 2 and CardList.find_effect(attacking_card.this_card_id, attacking_card, 1, ["ignore_effects_gods"])[2] == "ignore_spelltrap") if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 1 and CardList.card_list[attacking_card.this_card_id].effect[1] == "ignore_effects_gods" and CardList.card_list[attacking_card.this_card_id].effect[2] == "ignore_spelltrap")):
+		return true
+	return false
+
 func check_for_trap_cards(attacking_card : Node):
+	#Royal Decree: no trap can be activated
+	if is_continuous_active("royal_decree"):
+		return null
+	
 	#Pyramid of Light: against a Divine attacker it goes first, even past ignore_spelltrap / ignore_effects_gods
 	var pyramid_of_light = find_pyramid_of_light(attacking_card)
 	if pyramid_of_light != null:
 		return pyramid_of_light
 	
-	#If the attacking has the ignore_spelltrap effect, return null
-	if ((CardList.has_effect(attacking_card.this_card_id, attacking_card, 1, ["ignore_spelltrap"])) if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 1 and CardList.card_list[attacking_card.this_card_id].effect[1] == "ignore_spelltrap")):
-		return null
-	elif ((CardList.find_effect(attacking_card.this_card_id, attacking_card, 1, ["ignore_effects_gods"]).size() > 2 and CardList.find_effect(attacking_card.this_card_id, attacking_card, 1, ["ignore_effects_gods"])[2] == "ignore_spelltrap") if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 1 and CardList.card_list[attacking_card.this_card_id].effect[1] == "ignore_effects_gods" and CardList.card_list[attacking_card.this_card_id].effect[2] == "ignore_spelltrap")):
+	if ignores_traps(attacking_card):
 		return null
 	
 	#Figure out which side is attacking to check the other side for set trap cards
@@ -44,6 +53,10 @@ func check_for_trap_cards(attacking_card : Node):
 		if card_to_check.is_visible() and CardList.card_list[card_to_check.this_card_id].attribute == "trap":
 			if CardList.card_list[card_to_check.this_card_id].effect[0] == "pyramid_of_light":
 				continue #Pyramid of Light stays set unless the attacker is Divine (handled above)
+			if CardList.is_continuous(card_to_check.this_card_id) or CardList.card_list[card_to_check.this_card_id].effect[0] == "adhesion_trap_hole":
+				continue #these don't react to attacks
+			if CardList.card_list[card_to_check.this_card_id].effect[0] == "dark_spirit" and get_friends_of(attacking_card).empty():
+				continue #Dark Spirit of the Silent stays set until the attacker has a friend to fight
 			return card_to_check #Node
 	
 	return null
@@ -120,6 +133,7 @@ func destroy_a_card(card_node_to_destroy):
 	
 	#Then remove the card from the field (by making it invisible)
 	card_node_to_destroy.hide()
+	call_deferred("update_wheels") #Nightmare Wheel
 	
 	#Clear the bottom bar of it's information
 	get_node("../user_interface/card_info_box/colored_bar").hide()
@@ -205,6 +219,217 @@ func update_attack_lock_banner(side : String):
 	banner.show()
 
 #------------------------------------------------------------------------------
+#CONTINUOUS SPELLS AND TRAPS: cards with "continuous" as their second effect value (CardList.is_continuous). They are played
+#face up and stay on the field. Nothing is stored about their effects: each rule asks if the card is on the field right now
+#(is_continuous_active), so destroying the card in any way stops the effect. Royal Decree turns the other traps off.
+signal wheel_target_chosen(monster)
+var next_wheel_id : int = 1 #links each Nightmare Wheel to the monster it holds, in the "wheel_id" flag of both cards
+var summoned_monster : Node = null #the monster Adhesion Trap Hole is reacting to
+
+#Every face up card on the field with this continuous effect working. 'side' = the side that has the card
+func get_continuous_cards(effect_name : String, side : String = "both") -> Array:
+	var cards : Array = []
+	for each_side in (["player", "enemy"] if side == "both" else [side]):
+		for i in range(5):
+			var card : Node = get_node("../duel_field/" + each_side + "_side_zones/spelltrap_" + String(i))
+			if card.is_visible() and not card.this_card_flags.is_facedown and CardList.is_continuous(card.this_card_id) and CardList.card_list[card.this_card_id].effect[0] == effect_name:
+				if effect_name == "royal_decree" or CardList.card_list[card.this_card_id].attribute != "trap" or not is_continuous_active("royal_decree"):
+					cards.append(card)
+	return cards
+
+func is_continuous_active(effect_name : String, side : String = "both") -> bool:
+	return get_continuous_cards(effect_name, side).size() > 0
+
+func get_side(card_node : Node) -> String:
+	return "player" if card_node.get_parent().get_name().find("player") == 0 else "enemy"
+
+func has_monsters(side : String) -> bool:
+	for i in range(5):
+		if get_node("../duel_field/" + side + "_side_zones/monster_" + String(i)).is_visible():
+			return true
+	return false
+
+#Two LP changes at the same time overwrite each other, so wait for the counter to stop before the next one
+func wait_for_lifepoints():
+	yield(get_tree(), "idle_frame")
+	while get_node("../user_interface/top_info_box/tween_LP").is_active():
+		yield(get_tree(), "idle_frame")
+
+func highlight_card(card_node : Node):
+	SoundControl.play_sound("poc_effect")
+	var tween : Tween = card_node.get_node("card_self_tween")
+	tween.interpolate_property(card_node, "modulate", Color(2.2, 2.2, 2.2), Color(1, 1, 1), 0.6, Tween.TRANS_LINEAR, Tween.EASE_IN_OUT)
+	tween.start()
+
+#LP changes made by continuous cards, one after the other. 'changes' = [[card_node, side, value, adding : bool], ...]
+func continuous_lifepoint_changes(changes : Array):
+	yield(get_tree(), "idle_frame")
+	for change in changes:
+		if game_end_defined:
+			return
+		yield(wait_for_lifepoints(), "completed")
+		highlight_card(change[0])
+		change_lifepoints(change[1], change[2], change[3])
+		yield(wait_for_lifepoints(), "completed")
+
+#Curse of Darkness and Chain Burst: called after the spell or trap 'side' activated has resolved
+func punish_activation(attribute : String, side : String, activated_card : Node = null):
+	var changes : Array = []
+	for card in get_continuous_cards("curse_of_darkness" if attribute == "spell" else "chain_burst"):
+		if card != activated_card:
+			changes.append([card, side, CardList.card_list[card.this_card_id].effect[2], false])
+	yield(continuous_lifepoint_changes(changes), "completed")
+
+#Solemn Wishes: called once per turn, when 'side' draws
+func gain_from_drawing(side : String):
+	var changes : Array = []
+	for card in get_continuous_cards("solemn_wishes", side):
+		changes.append([card, side, CardList.card_list[card.this_card_id].effect[2], true])
+	yield(continuous_lifepoint_changes(changes), "completed")
+
+#Anti-Spell Fragrance: spells have to be set, and can't be activated in the turn they were set
+func are_spells_slowed() -> bool:
+	return is_continuous_active("anti_spell")
+
+func is_spell_waiting(card_node : Node) -> bool:
+	return are_spells_slowed() and CardList.card_list[card_node.this_card_id].attribute == "spell" and card_node.this_card_flags.get("set_turn", -1) == $player_logic.turn_count
+
+#Light of Intervention
+func can_set_monsters() -> bool:
+	return not is_continuous_active("light_of_intervention")
+
+#Waboku and Spirit Barrier. Ask before the battle destroys anything: the monster that is about to die still counts
+func is_battle_damage_blocked(side : String) -> bool:
+	return waboku_protection or (is_continuous_active("spirit_barrier", side) and has_monsters(side))
+
+func battle_damage(target : String, LP_damage : int):
+	var info_box : String = "player_info" if target == "player" else "com_info"
+	if LP_damage >= int(get_node("../user_interface/top_info_box/" + info_box + "/lifepoints").get_text()):
+		check_for_game_end("player_lp_out" if target == "player" else "com_lp_out")
+	change_lifepoints(target, LP_damage)
+
+#NIGHTMARE WHEEL
+func get_wheel_targets(side : String) -> Array: #the monsters of 'side' a new wheel could hold
+	var targets : Array = []
+	for i in range(5):
+		var monster : Node = get_node("../duel_field/" + side + "_side_zones/monster_" + String(i))
+		if monster.is_visible() and not monster.this_card_flags.ignore_effects and monster.this_card_flags.get("wheel_id", 0) == 0:
+			targets.append(monster)
+	return targets
+
+func put_on_wheel(wheel : Node, monster : Node):
+	wheel.this_card_flags["wheel_id"] = next_wheel_id
+	monster.this_card_flags["wheel_id"] = next_wheel_id
+	next_wheel_id += 1
+	update_wheels()
+
+func is_held_by_wheel(monster : Node) -> bool:
+	var wheel_id : int = monster.this_card_flags.get("wheel_id", 0)
+	if wheel_id == 0:
+		return false
+	for wheel in get_continuous_cards("nightmare_wheel"):
+		if wheel.this_card_flags.get("wheel_id", 0) == wheel_id:
+			return true
+	return false
+
+#A monster that leaves the field loses its flags, and its wheel goes with it. A destroyed wheel frees its monster
+func update_wheels():
+	var monsters : Dictionary = {}
+	var wheels : Dictionary = {}
+	for side in ["player", "enemy"]:
+		for i in range(5):
+			for kind in ["monster_", "spelltrap_"]:
+				var card : Node = get_node("../duel_field/" + side + "_side_zones/" + kind + String(i))
+				var wheel_id : int = card.this_card_flags.get("wheel_id", 0)
+				if card.is_visible() and wheel_id != 0:
+					(monsters if kind == "monster_" else wheels)[wheel_id] = card
+	for wheel_id in wheels:
+		if not monsters.has(wheel_id):
+			destroy_a_card(wheels[wheel_id])
+	for wheel_id in monsters:
+		if not wheels.has(wheel_id):
+			monsters[wheel_id].this_card_flags.erase("wheel_id")
+	
+	#The monsters that are held look purple
+	for side in ["player", "enemy"]:
+		for i in range(5):
+			var monster : Node = get_node("../duel_field/" + side + "_side_zones/monster_" + String(i))
+			monster.get_node("card_design").modulate = Color(0.75, 0.5, 0.95) if monster.is_visible() and is_held_by_wheel(monster) else Color(1, 1, 1)
+
+func wheels_damage(side : String): #at the start of the turn of 'side', the owner of the wheels
+	var changes : Array = []
+	for wheel in get_continuous_cards("nightmare_wheel", side):
+		changes.append([wheel, "enemy" if side == "player" else "player", CardList.card_list[wheel.this_card_id].effect[2], false])
+	yield(continuous_lifepoint_changes(changes), "completed")
+
+#The player clicks on the monster (see card_node.gd). Returns to the player's field at the end
+func ask_for_wheel_target():
+	GAME_PHASE = "choosing_wheel_target"
+	get_node("../").change_field_view()
+	
+	var prompt : Label = Label.new()
+	var prompt_font = DynamicFont.new()
+	prompt_font.font_data = load("res://_resources/fonts/BankGothic Md BT.ttf")
+	prompt_font.size = 26
+	prompt_font.use_filter = true
+	var pill = StyleBoxFlat.new()
+	pill.bg_color = Color(0, 0, 0, 0.8)
+	pill.border_color = Color("fff3a0")
+	pill.set_border_width_all(1)
+	pill.set_corner_radius_all(8)
+	pill.content_margin_left = 18
+	pill.content_margin_right = 18
+	pill.content_margin_top = 8
+	pill.content_margin_bottom = 8
+	prompt.add_font_override("font", prompt_font)
+	prompt.add_stylebox_override("normal", pill)
+	prompt.add_color_override("font_color", Color("fff3a0"))
+	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt.text = GameLanguage.choose_wheel_target[PlayerData.game_language]
+	get_node("../user_interface").add_child(prompt)
+	prompt.rect_size = prompt.get_combined_minimum_size()
+	prompt.rect_position = Vector2(640 - prompt.rect_size.x / 2, 96)
+	
+	var monster : Node = yield(self, "wheel_target_chosen")
+	
+	GAME_PHASE = "between"
+	prompt.queue_free()
+	get_node("../").change_field_view()
+	return monster
+
+#ADHESION TRAP HOLE: the set one on the other side that reacts to this summon, or null
+func find_summon_trap(monster : Node) -> Node:
+	if monster.this_card_flags.is_facedown or ignores_traps(monster) or is_continuous_active("royal_decree"):
+		return null
+	var trap_side : String = "enemy" if get_side(monster) == "player" else "player"
+	for i in range(5):
+		var card : Node = get_node("../duel_field/" + trap_side + "_side_zones/spelltrap_" + String(i))
+		if card.is_visible() and CardList.card_list[card.this_card_id].attribute == "trap" and CardList.card_list[card.this_card_id].effect[0] == "adhesion_trap_hole":
+			return card
+	return null
+
+func spring_summon_trap(trap : Node, monster : Node):
+	summoned_monster = monster
+	effect_activation(trap, "on_flip")
+	yield($effects, "effect_fully_executed")
+	summoned_monster = null
+
+func check_flip_summon(monster : Node):
+	yield(get_tree(), "idle_frame")
+	var trap : Node = find_summon_trap(monster)
+	if trap != null:
+		yield(spring_summon_trap(trap, monster), "completed")
+
+#DARK SPIRIT OF THE SILENT: the monsters the attacker could be sent against
+func get_friends_of(monster : Node) -> Array:
+	var friends : Array = []
+	for i in range(5):
+		var friend : Node = monster.get_parent().get_node("monster_" + String(i))
+		if friend != monster and friend.is_visible():
+			friends.append(friend)
+	return friends
+
+#------------------------------------------------------------------------------
 #Colors the Guardian Star icons of COM monsters while the player picks a battle target. Pass null to clear them.
 func show_guardian_star_matchups(attacking_card):
 	for i in range(5):
@@ -279,7 +504,8 @@ var card_ready_to_defend : Node #passed by a card node when player is in the pha
 var destroyed_in_last_battle : Array = [] #field slots of the monsters the last do_battle() destroyed. An on_death effect may have put another monster there
 var resolving_on_death : bool = false #the player can't end the turn while on_death effects resolve
 
-func do_battle(attacking_card : Node, defending_card : Node):
+#'friendly_fire' = Dark Spirit of the Silent sent the attacker against a monster of its own side: no traps or attack effects, no LP damage
+func do_battle(attacking_card : Node, defending_card : Node, friendly_fire : bool = false):
 	GAME_PHASE = "damage_phase"
 	destroyed_in_last_battle = []
 	show_guardian_star_matchups(null)
@@ -294,6 +520,7 @@ func do_battle(attacking_card : Node, defending_card : Node):
 	
 	card_ready_to_attack = attacking_card
 	card_ready_to_defend = defending_card
+	var is_flip_summon : bool = attacking_card.this_card_flags.is_facedown
 	
 	#Check for ON_SUMMON Effects before battle when a card is self flipped. 'on_flip' were intentionally removed from this check so player can't trigger it's own on flips
 	if attacking_card.this_card_flags.is_facedown == true and ((CardList.has_effect(attacking_card.this_card_id, attacking_card, 0, ["on_summon"])) if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 0 and CardList.card_list[attacking_card.this_card_id].effect[0] in ["on_summon"])) and attacking_card.this_card_flags.has_activated_effect == false:
@@ -316,13 +543,17 @@ func do_battle(attacking_card : Node, defending_card : Node):
 	if ((CardList.has_effect(attacking_card.this_card_id, attacking_card, 1, ["multiple_attacker"])) if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 1 and CardList.card_list[attacking_card.this_card_id].effect[1] == "multiple_attacker")) and attacking_card.this_card_flags.multiple_attacks == 0:
 		attacking_card.get_node("card_design/darken_card").hide()
 	
+	#Attacking with a set monster is a flip summon
+	if is_flip_summon and attacking_card.is_visible():
+		yield(check_flip_summon(attacking_card), "completed")
+	
 #	#Catch end of Flip Effect
 #	if not attacking_card.is_visible() or not defending_card.is_visible():
 #		emit_signal("battle_finished")
 #		check_for_camera_movement_on_effect_return(attacking_card)
 #		return #battle logic has to stop since one of the involveds in battle is no longer on the field
 	
-	if defending_card.this_card_flags.is_facedown == true and ((CardList.has_effect(defending_card.this_card_id, defending_card, 0, ["on_flip", "on_summon"])) if CardList.has_multiple_effects(defending_card.this_card_id, defending_card) else (CardList.card_list[defending_card.this_card_id].effect.size() > 0 and CardList.card_list[defending_card.this_card_id].effect[0] in ["on_flip", "on_summon"])) and defending_card.this_card_flags.has_activated_effect == false:
+	if friendly_fire == false and defending_card.this_card_flags.is_facedown == true and ((CardList.has_effect(defending_card.this_card_id, defending_card, 0, ["on_flip", "on_summon"])) if CardList.has_multiple_effects(defending_card.this_card_id, defending_card) else (CardList.card_list[defending_card.this_card_id].effect.size() > 0 and CardList.card_list[defending_card.this_card_id].effect[0] in ["on_flip", "on_summon"])) and defending_card.this_card_flags.has_activated_effect == false:
 		#Check for attacker having the "anti_flip" effect
 		if ((not CardList.has_effect(attacking_card.this_card_id, attacking_card, 1, ["anti_flip"])) if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() == 0 or CardList.card_list[attacking_card.this_card_id].effect.size() > 1 and CardList.card_list[attacking_card.this_card_id].effect[1] != "anti_flip")):
 			if CardList.has_multiple_effects(defending_card.this_card_id, defending_card):
@@ -355,12 +586,12 @@ func do_battle(attacking_card : Node, defending_card : Node):
 	
 	#Check for on_attack effects right before battle starts
 	var on_attack_NOT_before_battle = ["change_position", "toon", "piercing"]
-	if ((CardList.get_triggered_effects(attacking_card.this_card_id, attacking_card, ["on_attack"], [], on_attack_NOT_before_battle).size() > 0) if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 0 and CardList.card_list[attacking_card.this_card_id].effect[0] == "on_attack" and not CardList.card_list[attacking_card.this_card_id].effect[1] in on_attack_NOT_before_battle)):
+	if friendly_fire == false and ((CardList.get_triggered_effects(attacking_card.this_card_id, attacking_card, ["on_attack"], [], on_attack_NOT_before_battle).size() > 0) if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 0 and CardList.card_list[attacking_card.this_card_id].effect[0] == "on_attack" and not CardList.card_list[attacking_card.this_card_id].effect[1] in on_attack_NOT_before_battle)):
 		effect_activation(attacking_card, "on_attack", [], on_attack_NOT_before_battle)
 		yield($effects, "effect_fully_executed")
 		$battle_visuals/battle_timer_node.start(0.3); yield($battle_visuals/battle_timer_node, "timeout")
 	#Check for Ritual Monsters Attack effects
-	if attacking_card.this_card_flags.fusion_type == "ritual" and CardList.card_list[attacking_card.this_card_id].card_name in ["Blue-Eyes Chaos MAX Dragon", "Gearfried the Swordmaster"]:
+	if friendly_fire == false and attacking_card.this_card_flags.fusion_type == "ritual" and CardList.card_list[attacking_card.this_card_id].card_name in ["Blue-Eyes Chaos MAX Dragon", "Gearfried the Swordmaster"]:
 		effect_activation(attacking_card, "on_attack")
 		yield($effects, "effect_fully_executed")
 		$battle_visuals/battle_timer_node.start(0.3); yield($battle_visuals/battle_timer_node, "timeout")
@@ -372,8 +603,9 @@ func do_battle(attacking_card : Node, defending_card : Node):
 		return #battle logic has to stop since at least one of the involveds in battle is no longer on the field
 	
 	#Check for Trap Card activations before battle
-	var fell_into_trap : Node = check_for_trap_cards(attacking_card)
+	var fell_into_trap : Node = null if friendly_fire else check_for_trap_cards(attacking_card)
 	if fell_into_trap != null:
+		var trap_effect : Array = CardList.card_list[fell_into_trap.this_card_id].effect
 		effect_activation(fell_into_trap, "on_flip")
 		yield($effects, "effect_fully_executed")
 		
@@ -383,12 +615,19 @@ func do_battle(attacking_card : Node, defending_card : Node):
 		attacking_card.this_card_flags.is_facedown = false
 		attacking_card.update_card_information(attacking_card.this_card_id)
 		
-		check_for_camera_movement_on_effect_return(attacking_card)
-		
 		#Check if the trap won't stop battle. By default it does.
-		if CardList.card_list[fell_into_trap.this_card_id].effect.size() > 1 and typeof(CardList.card_list[fell_into_trap.this_card_id].effect[1]) == TYPE_STRING and CardList.card_list[fell_into_trap.this_card_id].effect[1] == "non_interrupt_battle":
+		if trap_effect[0] == "dark_spirit" and game_end_defined == false and attacking_card.is_visible() and get_friends_of(attacking_card).size() > 0:
+			#Dark Spirit of the Silent: the battle goes on against a random monster of the attacker's own side
+			var friends : Array = get_friends_of(attacking_card)
+			defending_card = friends[randi() % friends.size()]
+			defending_card.this_card_flags.is_facedown = false
+			defending_card.update_card_information(defending_card.this_card_id)
+			card_ready_to_defend = defending_card
+			friendly_fire = true
+		elif trap_effect.size() > 1 and typeof(trap_effect[1]) == TYPE_STRING and trap_effect[1] == "non_interrupt_battle" and game_end_defined == false:
 			pass
 		else:
+			check_for_camera_movement_on_effect_return(attacking_card)
 			emit_signal("battle_finished")
 			return #battle logic is stopped, since most traps will AT LEAST negate the attack (can do more, but that's on effects.gd to solve)
 	
@@ -455,6 +694,14 @@ func do_battle(attacking_card : Node, defending_card : Node):
 	#Catch and change the LP Damage if the defender has on_defend no_damage
 	if ((CardList.has_effect(defending_card.this_card_id, defending_card, 1, ["no_damage"])) if CardList.has_multiple_effects(defending_card.this_card_id, defending_card) else (CardList.card_list[defending_card.this_card_id].effect.size() > 1 and CardList.card_list[defending_card.this_card_id].effect[1] == "no_damage")):
 		LP_damage = 0
+	
+	if friendly_fire:
+		LP_damage = 0
+	
+	#Waboku and Spirit Barrier. LP_damage keeps its value because "return_damage" still sends it back
+	var damage_blocked : Dictionary = {"player" : is_battle_damage_blocked("player"), "enemy" : is_battle_damage_blocked("enemy")}
+	var damaged_card : Node = attacking_card if defender_stats > attacker_stats else defending_card
+	var shown_LP_damage : int = 0 if damage_blocked[get_side(damaged_card)] else LP_damage
 	
 	#RESET ANIMATION STUFF BEFORE STARTING
 	$battle_visuals.modulate = Color(1,1,1,1)
@@ -588,14 +835,14 @@ func do_battle(attacking_card : Node, defending_card : Node):
 		battle_timer_node.start(battle_timer*1.5); yield(battle_timer_node, "timeout")
 	
 	#Show Lifepoint Damage
-	if LP_damage > 0:
-		$battle_visuals/LP_damage.text = "-" + String(LP_damage)
+	if shown_LP_damage > 0:
+		$battle_visuals/LP_damage.text = "-" + String(shown_LP_damage)
 		$battle_visuals/LP_damage.rect_position = LP_position
 		$battle_visuals/LP_damage.show()
 		$battle_visuals/tween_battle.interpolate_property($battle_visuals/LP_damage, "modulate", Color(1,1,1, 0), Color(1,1,1, 1), battle_timer, Tween.TRANS_LINEAR, Tween.EASE_IN_OUT)
 		$battle_visuals/tween_battle.start()
 	battle_timer_node.start(battle_timer*2); yield(battle_timer_node, "timeout")
-	if LP_damage > 0:
+	if shown_LP_damage > 0:
 		$battle_visuals/tween_battle.interpolate_property($battle_visuals/LP_damage, "modulate", Color(1,1,1, 1), Color(1,1,1, 0), battle_timer, Tween.TRANS_LINEAR, Tween.EASE_IN_OUT)
 		$battle_visuals/tween_battle.start()
 	battle_timer_node.start(battle_timer); yield(battle_timer_node, "timeout")
@@ -645,50 +892,42 @@ func do_battle(attacking_card : Node, defending_card : Node):
 		
 		#Reduce LP as intended
 		if defender_stats > attacker_stats: #Reduce from player LP
-			if LP_damage >= int(get_node("../user_interface/top_info_box/player_info/lifepoints").get_text()):
-				check_for_game_end("player_lp_out")
-			change_lifepoints("player", LP_damage)
+			if damage_blocked.player == false:
+				battle_damage("player", LP_damage)
 		else: #Reduce from COM LP
-			if LP_damage >= int(get_node("../user_interface/top_info_box/com_info/lifepoints").get_text()):
-				check_for_game_end("com_lp_out")
-			change_lifepoints("enemy", LP_damage)
+			if damage_blocked.enemy == false:
+				battle_damage("enemy", LP_damage)
 			
 			#check for return_damage that Enemy will inflict on the player
 			if ((CardList.has_effect(defending_card.this_card_id, defending_card, 1, ["return_damage"])) if CardList.has_multiple_effects(defending_card.this_card_id, defending_card) else (CardList.card_list[defending_card.this_card_id].effect.size() > 1 and CardList.card_list[defending_card.this_card_id].effect[1] == "return_damage")):
 				$battle_visuals/battle_timer_node.start(0.9); yield($battle_visuals/battle_timer_node, "timeout")
-				if LP_damage >= int(get_node("../user_interface/top_info_box/player_info/lifepoints").get_text()):
-					check_for_game_end("player_lp_out")
-				change_lifepoints("player", LP_damage)
+				if damage_blocked.player == false:
+					battle_damage("player", LP_damage)
 			#check for Relinquished ritual effect
 			if fix_for_relinquished_ritual_effect:
 				$battle_visuals/battle_timer_node.start(0.9); yield($battle_visuals/battle_timer_node, "timeout")
-				if LP_damage >= int(get_node("../user_interface/top_info_box/player_info/lifepoints").get_text()):
-					check_for_game_end("player_lp_out")
-				change_lifepoints("player", LP_damage)
+				if damage_blocked.player == false:
+					battle_damage("player", LP_damage)
 			
 	else:
 		#Reduce LP as intended
 		if defender_stats > attacker_stats: #Reduce from player LP
-			if LP_damage >= int(get_node("../user_interface/top_info_box/com_info/lifepoints").get_text()):
-				check_for_game_end("com_lp_out")
-			change_lifepoints("enemy", LP_damage)
+			if damage_blocked.enemy == false:
+				battle_damage("enemy", LP_damage)
 		else: #Reduce from COM LP
-			if LP_damage >= int(get_node("../user_interface/top_info_box/player_info/lifepoints").get_text()):
-				check_for_game_end("player_lp_out")
-			change_lifepoints("player", LP_damage)
+			if damage_blocked.player == false:
+				battle_damage("player", LP_damage)
 			
 			#check for return_damage that player will inflict on the enemy
 			if ((CardList.has_effect(defending_card.this_card_id, defending_card, 1, ["return_damage"])) if CardList.has_multiple_effects(defending_card.this_card_id, defending_card) else (CardList.card_list[defending_card.this_card_id].effect.size() > 1 and CardList.card_list[defending_card.this_card_id].effect[1] == "return_damage")):
 				$battle_visuals/battle_timer_node.start(0.9); yield($battle_visuals/battle_timer_node, "timeout")
-				if LP_damage >= int(get_node("../user_interface/top_info_box/com_info/lifepoints").get_text()):
-					check_for_game_end("com_lp_out")
-				change_lifepoints("enemy", LP_damage)
+				if damage_blocked.enemy == false:
+					battle_damage("enemy", LP_damage)
 			#check for Relinquished ritual effect
 			if fix_for_relinquished_ritual_effect:
 				$battle_visuals/battle_timer_node.start(0.9); yield($battle_visuals/battle_timer_node, "timeout")
-				if LP_damage >= int(get_node("../user_interface/top_info_box/com_info/lifepoints").get_text()):
-					check_for_game_end("com_lp_out")
-				change_lifepoints("enemy", LP_damage)
+				if damage_blocked.enemy == false:
+					battle_damage("enemy", LP_damage)
 	
 	#Revert some temporary effects
 	if attacking_card.is_visible() and (CardList.has_effect(attacking_card.this_card_id, attacking_card, 1, ["injection_fairy", "clear_vice"]) if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 1 and CardList.card_list[attacking_card.this_card_id].effect[1] in ["injection_fairy", "clear_vice"])):
@@ -804,10 +1043,13 @@ func do_direct_attack(attacking_card):
 	var battle_timer : float = 0.2 #in seconds
 	
 	#Set the attacker flags
+	var is_flip_summon : bool = attacking_card.this_card_flags.is_facedown
 	attacking_card.this_card_flags.has_battled = true
 	attacking_card.get_node("card_design/darken_card").show()
 	attacking_card.this_card_flags.is_facedown = false
 	attacking_card.update_card_information(attacking_card.this_card_id)
+	if is_flip_summon:
+		yield(check_flip_summon(attacking_card), "completed")
 	
 	#For multiple attackers that still didn't do it's second attack, hide the darken indicator
 	if ((CardList.has_effect(attacking_card.this_card_id, attacking_card, 1, ["multiple_attacker"])) if CardList.has_multiple_effects(attacking_card.this_card_id, attacking_card) else (CardList.card_list[attacking_card.this_card_id].effect.size() > 1 and CardList.card_list[attacking_card.this_card_id].effect[1] == "multiple_attacker")) and attacking_card.this_card_flags.multiple_attacks == 0:
@@ -832,6 +1074,7 @@ func do_direct_attack(attacking_card):
 	#Check for Trap Card activations before battle
 	var fell_into_trap : Node = check_for_trap_cards(attacking_card)
 	if fell_into_trap != null:
+		var trap_effect : Array = CardList.card_list[fell_into_trap.this_card_id].effect
 		card_ready_to_attack = attacking_card
 		effect_activation(fell_into_trap, "on_flip")
 		yield($effects, "effect_fully_executed")
@@ -846,12 +1089,17 @@ func do_direct_attack(attacking_card):
 #		if CardList.card_list[attacking_card.this_card_id].effect.size() > 1 and CardList.card_list[attacking_card.this_card_id].effect[1] == "multiple_attacker" and attacking_card.this_card_flags.multiple_attacks == 0:
 #			attacking_card.get_node("card_design/darken_card").hide()
 		
-		check_for_camera_movement_on_effect_return(attacking_card)
-		
 		#Check if the trap won't stop battle. By default it does.
-		if CardList.card_list[fell_into_trap.this_card_id].effect.size() > 1 and typeof(CardList.card_list[fell_into_trap.this_card_id].effect[1]) == TYPE_STRING and CardList.card_list[fell_into_trap.this_card_id].effect[1] == "non_interrupt_battle":
+		if trap_effect[0] == "dark_spirit" and game_end_defined == false and attacking_card.is_visible() and get_friends_of(attacking_card).size() > 0:
+			#Dark Spirit of the Silent: it becomes a normal battle against a random monster of the attacker's own side
+			var friends : Array = get_friends_of(attacking_card)
+			attacking_card.this_card_flags.has_battled = false
+			do_battle(attacking_card, friends[randi() % friends.size()], true) #emits "battle_finished" when it ends
+			return
+		elif trap_effect.size() > 1 and typeof(trap_effect[1]) == TYPE_STRING and trap_effect[1] == "non_interrupt_battle" and game_end_defined == false:
 			pass
 		else:
+			check_for_camera_movement_on_effect_return(attacking_card)
 			emit_signal("battle_finished")
 			return #battle logic is stopped, since most traps will AT LEAST negate the attack (can do more, but that's on effects.gd to solve)
 	
@@ -862,6 +1110,8 @@ func do_direct_attack(attacking_card):
 	#Calculation and logic
 	var attacker_stats : int = int($battle_visuals/visual_cardA.get_node("card_design/monster_features/atk_def/atk").get_text())
 	var LP_damage : int = attacker_stats
+	var damage_blocked : bool = is_battle_damage_blocked("enemy" if get_side(attacking_card) == "player" else "player") #Waboku and Spirit Barrier
+	var shown_LP_damage : int = 0 if damage_blocked else LP_damage
 	var LP_position : Vector2 = Vector2(696, 21)
 	
 	#RESET ANIMATION STUFF BEFORE STARTING
@@ -900,14 +1150,14 @@ func do_direct_attack(attacking_card):
 	battle_timer_node.start(battle_timer); yield(battle_timer_node, "timeout")
 	
 	#Show Lifepoint Damage
-	if LP_damage > 0:
-		$battle_visuals/LP_damage.text = "-" + String(LP_damage)
+	if shown_LP_damage > 0:
+		$battle_visuals/LP_damage.text = "-" + String(shown_LP_damage)
 		$battle_visuals/LP_damage.rect_position = LP_position
 		$battle_visuals/LP_damage.show()
 		$battle_visuals/tween_battle.interpolate_property($battle_visuals/LP_damage, "modulate", Color(1,1,1, 0), Color(1,1,1, 1), battle_timer, Tween.TRANS_LINEAR, Tween.EASE_IN_OUT)
 		$battle_visuals/tween_battle.start()
 	battle_timer_node.start(battle_timer*2); yield(battle_timer_node, "timeout")
-	if LP_damage > 0:
+	if shown_LP_damage > 0:
 		$battle_visuals/tween_battle.interpolate_property($battle_visuals/LP_damage, "modulate", Color(1,1,1, 1), Color(1,1,1, 0), battle_timer, Tween.TRANS_LINEAR, Tween.EASE_IN_OUT)
 		$battle_visuals/tween_battle.start()
 	battle_timer_node.start(battle_timer); yield(battle_timer_node, "timeout")
@@ -921,18 +1171,16 @@ func do_direct_attack(attacking_card):
 	
 	#Finish Battle phase in different ways depending on whose turn it is
 	if attacking_card.get_parent().get_name().find("player") != -1: #it's players turn
-		if LP_damage >= int(get_node("../user_interface/top_info_box/com_info/lifepoints").get_text()):
-			check_for_game_end("com_lp_out")
-		change_lifepoints("enemy", LP_damage)
+		if damage_blocked == false:
+			battle_damage("enemy", LP_damage)
 		
 		#print("Back to Player's Main Phase")
 		attacking_card.cancel_all_combat_controls() #hide the combat controls for the card that already attacked
 		get_node("../").change_field_view() #return back to the other side of the field
 		GAME_PHASE = "main_phase"
 	else:
-		if LP_damage >= int(get_node("../user_interface/top_info_box/player_info/lifepoints").get_text()):
-			check_for_game_end("player_lp_out")
-		change_lifepoints("player", LP_damage)
+		if damage_blocked == false:
+			battle_damage("player", LP_damage)
 		
 		#print("Back to Enemy's Main Phase")
 		GAME_PHASE = "enemy_main_phase"

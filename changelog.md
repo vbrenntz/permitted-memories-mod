@@ -1,5 +1,19 @@
 # Changelog
 
+## Continuous traps
+- New kind of trap: continuous traps are played face up from the hand and their effect lasts until the card is destroyed. They never stop an attack themselves.
+- Eight of them: Anti-Spell Fragrance, Curse of Darkness, Chain Burst, Light of Intervention, Royal Decree, Nightmare Wheel, Solemn Wishes and Spirit Barrier. The first five affect both players.
+- Four new normal traps: Adhesion Trap Hole, Cemetary Bomb, Dark Spirit of the Silent and Just Desserts.
+- NPCs have them in their decks and drops, and know when to play them.
+- Waboku now protects from the hit that would end the duel.
+- An NPC with five spells/traps on the field no longer replaces its weakest monster with a sixth one.
+- Clicking a card while the hand was still being dealt could freeze the turn. Cards can only be clicked once the hand is complete.
+
+## Draft Mode cards and Horakhty
+- Draft Mode has every card of the game. New cards, downloaded ones too, are in it as soon as they exist. Only the Tokens and Horakhty are left out.
+- Cards that no NPC drops get their Draft Mode rarity from their strength.
+- Horakhty, the Creator of Light can't be fused in Draft Mode duels, and can't be picked as the reward of a modifier. Only Insanity gives it.
+
 ## New cards without a new exe
 - New cards, changes to any card (stats, effect, artwork), new alternates, overframes and white cards, and fusion recipes download by themselves when the game opens, together with the NPC decks. Offline, the game uses the ones it already downloaded.
 - tools/deck_publisher.html publishes them. New effects and new NPCs still need a new exe.

@@ -292,8 +292,26 @@ const EFFECTS = {
     torrential_tribute: own("destroys all monsters but the attacked one"),
     transform_in_token: own("the attacker becomes a token with half its power"),
     waboku: nonInterrupt("no LP changes this turn"),
+    adhesion_trap_hole: own("halves the ATK of the next enemy summoned"),
+    cemetary_bomb: countingTrap("cemetary_bomb", "damage for each card out of the enemy's deck", 100),
+    dark_spirit: own("the attacker hits another monster of its own side"),
+    just_desserts: countingTrap("just_desserts", "damage for each enemy monster", 500),
+    anti_spell: continuous("spells must be set one turn before"),
+    chain_burst: continuous("LP loss for activating traps", 1000),
+    curse_of_darkness: continuous("LP loss for activating spells", 1000),
+    light_of_intervention: continuous("no face-down monsters"),
+    nightmare_wheel: continuous("locks an enemy, damage each turn", 500),
+    royal_decree: continuous("negates all other traps"),
+    solemn_wishes: continuous("+LP when drawing", 500),
+    spirit_barrier: continuous("no battle damage while you have a monster"),
   },
 };
+// Traps that count something and don't stop the attack: ["name", "non_interrupt_battle", LP for each]
+function countingTrap(name, label, lp) { return [label, [fixed(NON_INTERRUPT), int("LP for each", lp)], p => parts(name, p[1]) + T("trap_non_interrupt_extra_text")]; }
+// Traps that stay on the field: ["name", "continuous"] or ["name", "continuous", LP]
+function continuous(label, lp) {
+  return ["continuous: " + label, lp ? [fixed("continuous"), int("LP", lp)] : [fixed("continuous")], (p, c, name) => (lp ? parts(name, p[1]) : T(name)) + T("continuous_extra_text")];
+}
 function nonInterrupt(label) { return [label, [fixed(NON_INTERRUPT)], (p, c, name) => T(name) + T("trap_non_interrupt_extra_text")]; }
 // Used by existing cards, but tied to those cards' names or without any code in the game, so they are never offered
 const NOT_OFFERED = ["trap.battle_trap", "trap.crystal_spam"];

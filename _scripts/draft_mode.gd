@@ -196,7 +196,7 @@ func save_now() -> bool:
 func build_card_pool(cfg : Dictionary = {}):
 	if cfg.empty():
 		cfg = config()
-	var pool_key = to_json([cfg.get("excluded_card_ids", []), cfg.get("extra_cards", {}), cfg.get("rarity_overrides", {}), cfg.get("pool_from_npcs", [])])
+	var pool_key = to_json([cfg.get("excluded_card_ids", []), cfg.get("extra_cards", {}), cfg.get("rarity_overrides", {}), cfg.get("pool_from_npcs", []), cfg.get("include_every_card", false)])
 	if pool_key == pool_built_for and not card_rarity.empty():
 		return
 
@@ -238,6 +238,13 @@ func build_card_pool(cfg : Dictionary = {}):
 				best_rarity = rarity
 		card_rarity[card_id] = best_rarity
 
+	#Every other card of the game, so new cards don't need to be added anywhere.
+	#(Drafts started before this existed don't have the setting and keep the pool they started with.)
+	if bool(cfg.get("include_every_card", false)) and only_npcs.empty():
+		for card_id in CardList.card_list.keys():
+			if not card_rarity.has(card_id):
+				card_rarity[card_id] = estimate_rarity(card_id)
+
 	var extra_cards : Dictionary = cfg.get("extra_cards", {})
 	for card_id in extra_cards.keys():
 		card_rarity[String(card_id).pad_zeros(5)] = String(extra_cards[card_id])
@@ -246,12 +253,12 @@ func build_card_pool(cfg : Dictionary = {}):
 		card_rarity[String(card_id).pad_zeros(5)] = String(overrides[card_id])
 
 	#Remove excluded and unknown cards, then group them by rarity
-	var excluded : Array = []
+	var excluded : Array = CardList.insanity_only_ids.duplicate()
 	for card_id in cfg.get("excluded_card_ids", []):
 		excluded.append(String(card_id).pad_zeros(5))
 	for card_id in card_rarity.keys():
 		var rarity = card_rarity[card_id]
-		if card_id in excluded or not CardList.card_list.has(card_id) or not rarity in BASE_RARITIES:
+		if card_id in excluded or not CardList.card_list.has(card_id) or not rarity in BASE_RARITIES or CardList.card_list[card_id].card_name == "Token":
 			if not CardList.card_list.has(card_id):
 				push_warning("DraftMode: card " + card_id + " from the NPC lists isn't in the card list, skipped")
 			card_rarity.erase(card_id)
@@ -267,6 +274,21 @@ func build_card_pool(cfg : Dictionary = {}):
 			push_warning("DraftMode: no cards of rarity " + rarity + " in the draft pool")
 
 	pool_built_for = pool_key
+
+#Rarity of a card that no NPC lists, close to what the NPC lists use for cards like it.
+#To choose it yourself, add the card to an NPC's list or to RARITY_OVERRIDES in draft_config.gd.
+func estimate_rarity(card_id : String) -> String:
+	if card_id in CardList.general_card_pool:
+		return "C" #any duel can drop it
+	var card : Dictionary = CardList.card_list[card_id]
+	if card.attribute in ["spell", "trap"]:
+		return "R" if card.type in ["equip", "field"] else "SR"
+	var strength : float = float(card.atk)
+	if strength < 1.0: #its ATK comes from its effect, so go by the level
+		strength = float(card.level) * 300.0
+	if strength >= 3000.0:
+		return "UR"
+	return "SR" if strength >= 2000.0 else "R"
 
 func get_rarity(card_id : String) -> String:
 	build_card_pool()

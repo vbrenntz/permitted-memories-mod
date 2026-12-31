@@ -1,6 +1,7 @@
 extends Node2D
 
-#Reward for beating a challenge: pick cards from every card in the game, alternates, white cards and overframes included.
+#Reward for beating a challenge: pick cards from every card in the game (except Horakhty, see is_pickable), alternates,
+#white cards and overframes included.
 #How many is decided in modifiers.gd (REWARDS). The picks still to be made are in the save, so closing the
 #game here doesn't lose them.
 #The grid works like the trunk of the deck building screen: a few card nodes are re-used while scrolling.
@@ -56,9 +57,9 @@ func _ready():
 #---------------------------------------------------------------------------------------------------
 # RULES
 #---------------------------------------------------------------------------------------------------
-#The "Token" monsters only exist on the field, so they can't be picked
+#The "Token" monsters only exist on the field, so they can't be picked. Horakhty is only for Insanity
 func is_pickable(card_id : String) -> bool:
-	return CardList.card_list[card_id].card_name != "Token"
+	return CardList.card_list[card_id].card_name != "Token" and not card_id in CardList.insanity_only_ids
 
 #Every version of a card has its own limit of 3 copies in the trunk
 func copies_left(key : String) -> int:
