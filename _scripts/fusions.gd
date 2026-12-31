@@ -32,6 +32,8 @@ func check_for_fusion(card_1 : String, card_2 : String, only_equips : bool = fal
 	
 	#Check for Specific Fusions, both cards are fixed
 	var specific_fusion = specific_fusion(card_1, card_2)
+	if specific_fusion[0] in CardList.insanity_only_ids and specific_fusion[1] and DraftMode.is_draft_duel():
+		return default_result #Horakhty isn't part of Draft Mode, not even as a fusion
 	if specific_fusion[1] != false:
 		#Correct so these cards bellow do not result as fusions cards (purple borders)
 		var names_to_check = ["Metalmorph", "Level Up!"]

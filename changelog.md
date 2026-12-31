@@ -1,5 +1,10 @@
 # Changelog
 
+## Draft Mode cards and Horakhty
+- Draft Mode has every card of the game. New cards, downloaded ones too, are in it as soon as they exist. Only the Tokens and Horakhty are left out.
+- Cards that no NPC drops get their Draft Mode rarity from their strength.
+- Horakhty, the Creator of Light can't be fused in Draft Mode duels, and can't be picked as the reward of a modifier. Only Insanity gives it.
+
 ## New cards without a new exe
 - New cards, changes to any card (stats, effect, artwork), new alternates, overframes and white cards, and fusion recipes download by themselves when the game opens, together with the NPC decks. Offline, the game uses the ones it already downloaded.
 - tools/deck_publisher.html publishes them. New effects and new NPCs still need a new exe.

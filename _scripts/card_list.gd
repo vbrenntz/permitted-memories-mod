@@ -6,6 +6,10 @@ var general_card_pool = ["00000", "00001", "00002", "00003", "00004", "00005", "
 #Cards a deck can only have 1 copy of (Exodia pieces and a few others)
 var deck_limited_ids = ["01604", "01631", "01579", "01810", "01811", "01812", "01813", "01814"]
 
+#Cards that only the Insanity reward gives (see give_all_cards() in modifiers.gd): Horakhty, the Creator of Light.
+#Draft Mode never offers them or lets anyone fuse them, and they can't be picked as the reward of the other modifiers.
+var insanity_only_ids = ["01817"]
+
 #MULTIPLE EFFECTS (OVERFRAMES ONLY)
 #Every card keeps its normal "effect", like ["on_summon", "friends_power_up", 300].
 #A card can also have an optional "overframe_effect". Only the overframe version of the card uses it, and it can be

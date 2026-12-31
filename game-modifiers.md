@@ -42,11 +42,11 @@ You can combine any of them, except Insanity, which only works alone.
 - When you get the last S rank, a screen tells you the challenge is done, and the modifiers turn off.
 
 ### Rewards
-- After the victory screen, a menu shows every card in the game, alternates and overframes included, and you pick your reward from it. You can search, sort and filter the cards.
+- After the victory screen, a menu shows every card in the game except Horakhty, the Creator of Light, alternates and overframes included, and you pick your reward from it. You can search, sort and filter the cards.
 - With several modifiers on, their rewards add up. For example, No fusion with 10 wins gives 5 + 3 = 8 cards.
-- You can pick the same card more than once, up to the usual 3 copies per version. The Token monsters can't be picked.
+- You can pick the same card more than once, up to the usual 3 copies per version. The Token monsters can't be picked, and neither can Horakhty.
 - If you close the game before picking, the menu opens again when you load your save.
-- Insanity has no menu, because it gives 3 copies of every card, alternates and overframes included.
+- Insanity has no menu, because it gives 3 copies of every card, alternates and overframes included. It is the only reward with Horakhty, the Creator of Light.
 
 ### Failing a challenge
 - If you use all of your wins against a duelist without an S rank, the challenge fails. This counts for the win limit and for the 20 wins of Insanity.
