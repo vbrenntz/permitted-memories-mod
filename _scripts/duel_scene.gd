@@ -92,7 +92,8 @@ func put_middle_card_in_hand():
 	#Return the Game Phase to previous state
 	show_player_entire_hand()
 	yield(get_tree().create_timer(to_middle_time), "timeout")
-	$game_logic.GAME_PHASE = "looking_at_hand"
+	if $game_logic.GAME_PHASE != "draw_phase": #a new turn is still dealing the hand, no clicks yet
+		$game_logic.GAME_PHASE = "looking_at_hand"
 
 #-------------------------------------------------------------------------------
 var player_hand_on_screen_position : Vector2 = Vector2(0, 22)

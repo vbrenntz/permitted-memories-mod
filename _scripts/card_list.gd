@@ -25,6 +25,11 @@ func _ready():
 		if is_effect_list(card_list[card_id].effect):
 			print("WARNING: card ", card_id, " has a list of effects in \"effect\". Multiple effects only work in \"overframe_effect\", so this card's effect is ignored.")
 
+#Spells and traps that stay face up on the field, with their effect going, until they are destroyed: ["effect", "continuous", ...]
+func is_continuous(card_id : String) -> bool:
+	var card : Dictionary = card_list[card_id]
+	return card.attribute in ["spell", "trap"] and card.effect.size() > 1 and typeof(card.effect[1]) == TYPE_STRING and card.effect[1] == "continuous"
+
 func is_effect_list(effect : Array) -> bool:
 	return effect.size() > 0 and typeof(effect[0]) == TYPE_ARRAY
 
@@ -25644,5 +25649,177 @@ var card_list = {
 		"no_damage"
 	],
 	"passcode": "06387204"
+  },
+  "02001": {
+	"card_name": "Anti-Spell Fragrance",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"anti_spell",
+		"continuous"
+	],
+	"passcode": "58921041"
+  },
+  "02002": {
+	"card_name": "Curse of Darkness",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"curse_of_darkness",
+		"continuous",
+		1000
+	],
+	"passcode": "84970821"
+  },
+  "02003": {
+	"card_name": "Chain Burst",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"chain_burst",
+		"continuous",
+		1000
+	],
+	"passcode": "48276469"
+  },
+  "02004": {
+	"card_name": "Light of Intervention",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"light_of_intervention",
+		"continuous"
+	],
+	"passcode": "62867251"
+  },
+  "02005": {
+	"card_name": "Royal Decree",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"royal_decree",
+		"continuous"
+	],
+	"passcode": "51452091"
+  },
+  "02006": {
+	"card_name": "Nightmare Wheel",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"nightmare_wheel",
+		"continuous",
+		500
+	],
+	"passcode": "54704216"
+  },
+  "02007": {
+	"card_name": "Solemn Wishes",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"solemn_wishes",
+		"continuous",
+		500
+	],
+	"passcode": "35346968"
+  },
+  "02008": {
+	"card_name": "Spirit Barrier",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"spirit_barrier",
+		"continuous"
+	],
+	"passcode": "53239672"
+  },
+  "02009": {
+	"card_name": "Adhesion Trap Hole",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"adhesion_trap_hole"
+	],
+	"passcode": "62325062"
+  },
+  "02010": {
+	"card_name": "Cemetary Bomb",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"cemetary_bomb",
+		"non_interrupt_battle",
+		100
+	],
+	"passcode": "51394546"
+  },
+  "02011": {
+	"card_name": "Dark Spirit of the Silent",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"dark_spirit"
+	],
+	"passcode": "93599951"
+  },
+  "02012": {
+	"card_name": "Just Desserts",
+	"attribute": "trap",
+	"level": null,
+	"atk": null,
+	"def": null,
+	"type": "trap",
+	"count_as": null,
+	"effect": [
+		"just_desserts",
+		"non_interrupt_battle",
+		500
+	],
+	"passcode": "24068492"
   }
 }

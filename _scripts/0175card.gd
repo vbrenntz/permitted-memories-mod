@@ -91,7 +91,7 @@ func update_card_information(card_id : String, variant : String = ""):
 			if this_card.type != this_card.attribute:
 				$z_indexer/card_design/spelltrap_features/type_of_spelltrap.text = this_card.type + " " + this_card.attribute + " card"
 			else:
-				$z_indexer/card_design/spelltrap_features/type_of_spelltrap.text = this_card.attribute + " card"
+				$z_indexer/card_design/spelltrap_features/type_of_spelltrap.text = ("continuous " if CardList.is_continuous(card_id) else "") + this_card.attribute + " card"
 			
 		_: 
 			if this_card.count_as == "link" or this_card.count_as == "xyz":

@@ -65,8 +65,13 @@ func call_effect(card_node : Node, type_of_activation : String, only_names : Arr
 					print("Undefined type of Spell card.")
 		
 		"trap":
-			#Trap cards can't be placed face up neither activated from the field, this function will only be called during battles
-			extra_return_information = activate_trap(card_node)
+			#Continuous traps are played face up and stay on the field. The others can't be placed face up neither activated from the field, they only react to an attack or a summon
+			if CardList.is_continuous(card_node.this_card_id):
+				if CardList.card_list[card_node.this_card_id].effect[0] == "nightmare_wheel":
+					yield(activate_nightmare_wheel(card_node), "completed")
+				extra_return_information = "continuous"
+			else:
+				extra_return_information = activate_trap(card_node)
 		
 		_: #Monsters
 			match type_of_activation:
@@ -103,7 +108,15 @@ func call_effect(card_node : Node, type_of_activation : String, only_names : Arr
 	
 	#After a card effect was activated and it's been removed from the field, clear the bottom bar from it's information. Generally happens for Spell and Traps only, since monsters remain.
 	if card_attribute in ["spell", "trap"]:
-		clear_card_after_activation(card_node)
+		if CardList.is_continuous(card_node.this_card_id):
+			card_node.this_card_flags.has_activated_effect = true
+			GAME_LOGIC.update_wheels()
+		else:
+			clear_card_after_activation(card_node)
+		
+		#Curse of Darkness and Chain Burst. Equips do it when they are done, see equip_from_field_to_target()
+		if card_type != "equip":
+			yield(GAME_LOGIC.punish_activation(card_attribute, GAME_LOGIC.get_side(card_node), card_node), "completed")
 	
 	#Force the card face up after it's effect activates
 	if card_node.this_card_flags.has_activated_effect and card_node.this_card_flags.is_facedown:
@@ -543,6 +556,8 @@ func equip_from_field_to_target(target_card_node : Node):
 	else:
 		print("Failed to equip. Results: ", equip_result)
 	
+	yield(GAME_LOGIC.punish_activation("spell", GAME_LOGIC.get_side(target_card_node)), "completed") #Curse of Darkness
+	
 	#Facedown cards will be forced face up, and trigger on_summon effects (Removed the ability to self trigger flip effects)
 	target_card_node.this_card_flags.is_facedown = false
 	target_card_node.update_card_information(target_card_node.this_card_id)
@@ -948,6 +963,16 @@ func activate_spell_ritual(card_node : Node):
 func activate_trap(card_node : Node):
 	var caller_and_target = get_caller_and_target(card_node)
 	var type_of_effect = CardList.card_list[card_node.this_card_id].effect[0]
+	
+	#Adhesion Trap Hole reacts to a summon, so there is no attacker
+	if type_of_effect == "adhesion_trap_hole":
+		var monster = GAME_LOGIC.summoned_monster
+		if monster == null:
+			return "Fail"
+		monster.this_card_flags.atk_up -= int(CardList.card_list[monster.this_card_id].atk / 2)
+		monster.update_card_information(monster.this_card_id)
+		return "trapped!"
+	
 	var current_attacker = GAME_LOGIC.card_ready_to_attack
 	var current_defender = GAME_LOGIC.card_ready_to_defend
 	
@@ -1097,6 +1122,20 @@ func activate_trap(card_node : Node):
 			GAME_LOGIC.destroy_a_card(current_attacker)
 			GAME_LOGIC.change_lifepoints(caller_and_target[1], int(attacker_attack / 2))
 		
+		"dark_spirit": #do_battle() and do_direct_attack() pick the new target and go on with the battle
+			pass
+		
+		"cemetary_bomb": #damage for each card out of the opponent's deck
+			var cards_in_deck : int = GAME_LOGIC.get_node("player_logic").player_deck.size() if caller_and_target[1] == "player" else GAME_LOGIC.get_node("enemy_logic").enemy_deck.size()
+			GAME_LOGIC.change_lifepoints(caller_and_target[1], CardList.card_list[card_node.this_card_id].effect[2] * int(max(40 - cards_in_deck, 0)))
+		
+		"just_desserts": #damage for each monster the opponent has
+			var number_of_monsters : int = 0
+			for i in range(5):
+				if GAME_LOGIC.get_parent().get_node("duel_field/" + caller_and_target[1] + "_side_zones/monster_" + String(i)).is_visible():
+					number_of_monsters += 1
+			GAME_LOGIC.change_lifepoints(caller_and_target[1], CardList.card_list[card_node.this_card_id].effect[2] * number_of_monsters)
+		
 		"reveal_face_down": #flip monsters that are face down, without calling their effects
 			var target_side_of_field = GAME_LOGIC.get_parent().get_node("duel_field/" + caller_and_target[1] + "_side_zones")
 			for i in range(5):
@@ -1106,6 +1145,25 @@ func activate_trap(card_node : Node):
 					card_being_checked.update_card_information(card_being_checked.this_card_id)
 	
 	return "trapped!"
+
+#Nightmare Wheel: the player clicks on the monster it holds, COM picks the player's strongest one
+func activate_nightmare_wheel(card_node : Node):
+	yield(get_tree(), "idle_frame")
+	var caller_and_target = get_caller_and_target(card_node)
+	var targets : Array = GAME_LOGIC.get_wheel_targets(caller_and_target[1])
+	if targets.empty():
+		GAME_LOGIC.destroy_a_card(card_node) #it can't be played like this, just for safety
+		return
+	
+	var target : Node = null
+	if caller_and_target[0] == "player":
+		target = yield(GAME_LOGIC.ask_for_wheel_target(), "completed")
+	else:
+		for monster in GAME_LOGIC.get_node("enemy_logic").get_field_monsters_array("player"): #sorted by ATK
+			if monster in targets:
+				target = monster
+				break
+	GAME_LOGIC.put_on_wheel(card_node, target)
 
 #The printed Level of the attacking monster (0 if it has none)
 func trap_attacker_level(attacker : Node) -> int:
@@ -1621,7 +1679,7 @@ func monster_on_summon(card_node : Node):
 				randomize()
 				var random_target = list_of_targets[randi()%list_of_targets.size()]
 				
-				random_target.this_card_flags.is_facedown = true
+				random_target.this_card_flags.is_facedown = GAME_LOGIC.can_set_monsters() #Light of Intervention keeps it face up
 				random_target.this_card_flags.atk_up = 0
 				random_target.this_card_flags.def_up = 0
 				#Keyword power-up boosts are never lost (see "keyword_power_up")

@@ -78,7 +78,7 @@ func update_card_information(card_id : String, variant : String = ""):
 			if this_card.type != this_card.attribute:
 				$z_indexer/card_design/spelltrap_features/type_of_spelltrap.text = this_card.type + " " + this_card.attribute + " card"
 			else:
-				$z_indexer/card_design/spelltrap_features/type_of_spelltrap.text = this_card.attribute + " card"
+				$z_indexer/card_design/spelltrap_features/type_of_spelltrap.text = ("continuous " if CardList.is_continuous(card_id) else "") + this_card.attribute + " card"
 			
 		_: 
 			$z_indexer/card_design/card_name.add_color_override("font_color", Color(0,0,0))

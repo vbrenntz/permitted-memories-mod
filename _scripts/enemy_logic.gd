@@ -25,6 +25,12 @@ func enemy_draw_phase():
 	GAME_LOGIC.GAME_PHASE = "enemy_draw_phase"
 	on_death_rolls = {}
 	
+	#Nightmare Wheel
+	GAME_LOGIC.update_wheels()
+	yield(GAME_LOGIC.wheels_damage("enemy"), "completed")
+	if GAME_LOGIC.game_end_defined:
+		return
+	
 	#Pull the necessary amount of cards to Enemy's Hand
 	var cards_to_pull = 5 - enemy_hand.size()
 	if enemy_deck.size() >= cards_to_pull: #if enemy has enough cards to pull
@@ -39,6 +45,10 @@ func enemy_draw_phase():
 		print("Enemy deck run out")
 		GAME_LOGIC.check_for_game_end("COM_deck_out")
 		return "exit game"
+	
+	#Solemn Wishes
+	if cards_to_pull > 0:
+		yield(GAME_LOGIC.gain_from_drawing("enemy"), "completed")
 	
 	#Change enemy Hand for testing purposes
 	#enemy_hand = ["01124", "01124", "01124", "01124", "01124"]
@@ -81,6 +91,10 @@ func enemy_draw_phase():
 func enemy_choosing_card_to_play():
 	GAME_LOGIC.GAME_PHASE = "enemy_choosing_card"
 	
+	yield(activate_set_spells(), "completed") #Anti-Spell Fragrance
+	if GAME_LOGIC.game_end_defined:
+		return
+	
 	#START BY FIGURING OUT IF COM IS AT DISADVANTAGE OR NOT
 	var player_has_more_monsters_than_com : bool = false
 	var player_monster_list : Array = get_field_monsters_array("player") #these come back sorted by Highest atk to lowest
@@ -91,6 +105,12 @@ func enemy_choosing_card_to_play():
 	
 	#Initialize the function of the final choosen card
 	var final_card_to_play : Array = ["", ""] #["spelltrap" or "monster", card_id, {third element is optional, happens when two cards are going to be fused}]
+	
+	#Traps that need the right moment (Nightmare Wheel, Spirit Barrier, Royal Decree...)
+	var situational_trap : String = choose_situational_trap(player_monster_list, com_monster_list)
+	if situational_trap != "":
+		enemy_play_that_card(["spelltrap", situational_trap])
+		return
 	
 	#PROCEED IN 2 DIFFERENT WAYS DEPENDING ON THE SITUATION COM IS AT
 	if player_has_more_monsters_than_com == false:
@@ -114,7 +134,7 @@ func enemy_choosing_card_to_play():
 					break
 			
 			for card in enemy_hand: #cards are 'id : String' while in 'enemy_hand'
-				if CardList.card_list[card].attribute == "spell" and CardList.card_list[card].card_name in acceptable_support_spells:
+				if CardList.card_list[card].attribute == "spell" and CardList.card_list[card].card_name in acceptable_support_spells and can_COM_play_spelltrap(card):
 					final_card_to_play = ["spelltrap", card]
 					break #The first card found is enough already
 			
@@ -193,6 +213,9 @@ func enemy_choosing_card_to_play():
 			#Sword of Revealing Light: COM is behind on the field, so stop the player's attacks for a while
 			if not GAME_LOGIC.is_attack_locked("player"):
 				acceptable_agressive_spelltraps.push_front("Sword of Revealing Light")
+			#A continuous trap of the player is on the field: get rid of it
+			if player_has_continuous_trap():
+				acceptable_agressive_spelltraps.push_front("Harpie's Feather Duster")
 			#New attacker-destroying traps
 			acceptable_agressive_spelltraps.append_array(["Soul Drain", "Soul Absorption", "Nutrient Z", "Chthonian Blast", "Des Counterblow"])
 			#Pyramid of Light only matters if the player has a Divine monster out
@@ -202,7 +225,7 @@ func enemy_choosing_card_to_play():
 					break
 			
 			for card in enemy_hand: #cards are 'id : String' while in 'enemy_hand'
-				if CardList.card_list[card].attribute in ["spell", "trap"] and CardList.card_list[card].card_name in acceptable_agressive_spelltraps:
+				if CardList.card_list[card].attribute in ["spell", "trap"] and CardList.card_list[card].card_name in acceptable_agressive_spelltraps and can_COM_play_spelltrap(card):
 					final_card_to_play = ["spelltrap", card]
 					break #The first card found is enough already
 			#Catch the result of choosing a spell. If a card was already chosen, skip all other checks bellow
@@ -232,6 +255,165 @@ func enemy_choosing_card_to_play():
 	#Final error catching opportunity. If COM couldn't find a card to play at all, give it a generic card to play
 	final_card_to_play = ["monster", "00000", []]
 	enemy_play_that_card(final_card_to_play)
+
+#------------------------------------    SPELLS AND TRAPS COM CAN USE RIGHT NOW    ------------------------------------
+#Would playing this spell or trap do anything (and not hurt COM too much)?
+func can_COM_play_spelltrap(card_id : String) -> bool:
+	if not has_free_spelltrap_slot():
+		return false
+	var com_LP : int = int(get_node("../../user_interface/top_info_box/com_info/lifepoints").text)
+	if CardList.card_list[card_id].attribute == "trap":
+		if GAME_LOGIC.is_continuous_active("royal_decree"):
+			return false
+		if GAME_LOGIC.is_continuous_active("chain_burst") and com_LP <= 1500:
+			return false
+	elif GAME_LOGIC.is_continuous_active("curse_of_darkness") and com_LP <= 1500:
+		return false
+	return true
+
+func has_free_spelltrap_slot() -> bool:
+	for i in range(5):
+		if not get_node("../../duel_field/enemy_side_zones/spelltrap_" + String(i)).is_visible():
+			return true
+	return false
+
+func count_set_spelltraps(side : String, only_traps : bool = false) -> int:
+	var total : int = 0
+	for i in range(5):
+		var card : Node = get_node("../../duel_field/" + side + "_side_zones/spelltrap_" + String(i))
+		if card.is_visible() and card.this_card_flags.is_facedown and (only_traps == false or CardList.card_list[card.this_card_id].attribute == "trap"):
+			total += 1
+	return total
+
+func has_set_trap(effect_name : String) -> bool:
+	for i in range(5):
+		var card : Node = get_node("../../duel_field/enemy_side_zones/spelltrap_" + String(i))
+		if card.is_visible() and card.this_card_flags.is_facedown and CardList.card_list[card.this_card_id].effect.size() > 0 and CardList.card_list[card.this_card_id].effect[0] == effect_name:
+			return true
+	return false
+
+#The best trap in COM's hand among the ones that need the right moment, or "" if none is worth this turn.
+#Nightmare Wheel, Spirit Barrier, the ones that change the rules for both players...
+func choose_situational_trap(player_monster_list : Array, com_monster_list : Array) -> String:
+	var com_LP : int = int(get_node("../../user_interface/top_info_box/com_info/lifepoints").text)
+	var player_LP : int = int(get_node("../../user_interface/top_info_box/player_info/lifepoints").text)
+	var player_best_atk : int = int(player_monster_list[0].get_node("card_design/monster_features/atk_def/atk").text) if player_monster_list.size() > 0 else 0
+	var com_best_atk : int = int(com_monster_list[0].get_node("card_design/monster_features/atk_def/atk").text) if com_monster_list.size() > 0 else 0
+	var com_is_losing : bool = player_best_atk > com_best_atk or player_monster_list.size() > com_monster_list.size()
+	#COM only spends the turn on the slow ones when it has the field under control
+	var com_is_safe : bool = com_monster_list.size() >= 2 and not com_is_losing
+	
+	var spells_in_hand : int = 0
+	for card_id in enemy_hand:
+		if CardList.card_list[card_id].attribute == "spell":
+			spells_in_hand += 1
+	
+	var best_card : String = ""
+	var best_score : int = 0
+	for card_id in enemy_hand:
+		var card : Dictionary = CardList.card_list[card_id]
+		if card.attribute != "trap" or card.effect.size() == 0 or not can_COM_play_spelltrap(card_id):
+			continue
+		var effect_name : String = String(card.effect[0])
+		#A second copy of a rule that is already working does nothing (Nightmare Wheel and the LP ones do add up)
+		if effect_name in ["anti_spell", "light_of_intervention", "royal_decree", "spirit_barrier"] and GAME_LOGIC.is_continuous_active(effect_name, "both" if effect_name != "spirit_barrier" else "enemy"):
+			continue
+		
+		var score : int = 0
+		match effect_name:
+			"nightmare_wheel": #stop a monster COM can't beat
+				if player_best_atk > com_best_atk and player_monster_list[0] in GAME_LOGIC.get_wheel_targets("player"):
+					score = 100
+			"dark_spirit":
+				if player_monster_list.size() >= 2 and com_is_losing and not has_set_trap(effect_name):
+					score = 90
+			"adhesion_trap_hole":
+				if not has_set_trap(effect_name) and (com_is_losing or com_is_safe):
+					score = 70 if com_is_losing else 25
+			"spirit_barrier": #useless without a monster
+				if com_monster_list.size() >= 1 and (com_is_losing or com_LP <= 3000):
+					score = 80 if com_LP <= 3000 else 60
+			"just_desserts":
+				var damage : int = card.effect[2] * player_monster_list.size()
+				if damage >= player_LP:
+					score = 95
+				elif player_monster_list.size() >= 3 or (player_monster_list.size() >= 2 and com_is_losing):
+					score = 45
+			"cemetary_bomb":
+				var damage : int = card.effect[2] * (40 - GAME_LOGIC.get_node("player_logic").player_deck.size())
+				if player_monster_list.size() == 0:
+					score = 0
+				elif damage >= player_LP:
+					score = 95
+				elif damage >= 1000 and com_monster_list.size() >= 1:
+					score = 40
+			"royal_decree": #it would turn off COM's own traps too
+				if com_monster_list.size() >= 1 and count_set_spelltraps("enemy", true) == 0 and get_own_continuous_traps() == 0:
+					if count_set_spelltraps("player") >= 1 or player_has_continuous_trap():
+						score = 65
+			"solemn_wishes":
+				if com_is_safe:
+					score = 35
+			"anti_spell":
+				if com_is_safe and spells_in_hand == 0:
+					score = 30
+			"curse_of_darkness":
+				if com_is_safe and spells_in_hand == 0 and com_LP >= 3000:
+					score = 30
+			"chain_burst":
+				if com_is_safe and com_LP >= 3000 and count_set_spelltraps("enemy", true) == 0 and count_set_spelltraps("player") >= 1:
+					score = 35
+			"light_of_intervention":
+				if com_is_safe:
+					score = 20
+					for monster in player_monster_list:
+						if monster.this_card_flags.is_facedown:
+							score = 40
+		if score > best_score:
+			best_score = score
+			best_card = card_id
+	
+	#The less urgent ones compete with playing one more monster
+	if best_score > 0 and best_score < 50 and com_monster_list.size() < 4:
+		randomize()
+		if randf() > 0.5:
+			return ""
+	return best_card
+
+func get_own_continuous_traps() -> int:
+	var total : int = 0
+	for i in range(5):
+		var card : Node = get_node("../../duel_field/enemy_side_zones/spelltrap_" + String(i))
+		if card.is_visible() and CardList.is_continuous(card.this_card_id):
+			total += 1
+	return total
+
+func player_has_continuous_trap() -> bool:
+	for i in range(5):
+		var card : Node = get_node("../../duel_field/player_side_zones/spelltrap_" + String(i))
+		if card.is_visible() and CardList.is_continuous(card.this_card_id):
+			return true
+	return false
+
+#Spells COM had to set because of Anti-Spell Fragrance. It activates them on its next turn, if they still have a target
+func activate_set_spells():
+	yield(get_tree(), "idle_frame")
+	for i in range(5):
+		var card : Node = get_node("../../duel_field/enemy_side_zones/spelltrap_" + String(i))
+		if not card.is_visible() or not card.this_card_flags.is_facedown or CardList.card_list[card.this_card_id].attribute != "spell" or GAME_LOGIC.is_spell_waiting(card):
+			continue
+		if GAME_LOGIC.is_continuous_active("curse_of_darkness") and int(get_node("../../user_interface/top_info_box/com_info/lifepoints").text) <= 1500:
+			continue
+		var card_name : String = CardList.card_list[card.this_card_id].card_name
+		if card_name == "Harpie's Feather Duster":
+			if count_set_spelltraps("player") == 0 and not player_has_continuous_trap():
+				continue
+		elif get_field_monsters_array("player").empty() and card_name in ["Raigeki", "Crush Card Virus", "Change of Heart", "Skull Dice", "Shadow Spell", "Spellbinding Circle", "Block Attack", "Shield & Sword", "Sword of Revealing Light", "Dark Hole"]:
+			continue
+		GAME_LOGIC.effect_activation(card, "on_flip")
+		yield(get_node("../effects"), "effect_fully_executed")
+		if GAME_LOGIC.game_end_defined:
+			return
 
 #------------------------------------    AUXILIARY FUNCTIONS    ------------------------------------
 func get_field_monsters_array(which_player : String):
@@ -326,6 +508,8 @@ func look_for_fusion_in_hand():
 		card_a = enemy_hand[i]
 		for j in range(4-i):
 			card_b = enemy_hand[i+j+1]
+			if GAME_LOGIC.are_spells_slowed() and "spell" in [CardList.card_list[card_a].attribute, CardList.card_list[card_b].attribute]:
+				continue #Anti-Spell Fragrance: spells can't be used straight from the hand
 			var checking_for_fusion = GAME_LOGIC.fusion_list.check_for_fusion(card_a, card_b)
 			
 			if typeof(checking_for_fusion[1]) != TYPE_ARRAY: #safeguard for when it returns an equip
@@ -391,6 +575,10 @@ func enemy_play_that_card(card_to_play_array : Array):
 		if !invisible_node.is_visible():
 			field_node_to_use = invisible_node
 			break
+	#No free slot for a spell or trap: it takes the place of another one, never of a monster
+	if field_node_to_use == null and kind_of_card == "spelltrap":
+		field_node_to_use = get_node("../../duel_field/enemy_side_zones/spelltrap_0")
+		GAME_LOGIC.reset_a_card_node_properties(field_node_to_use)
 	#still didn't find a Free field node, use a monster on the field as part of the fusion
 	if field_node_to_use == null:
 		#Force the weakest card on the field as part of the fusion. It will overide any fusion the COM was planning to do lmao
@@ -511,10 +699,11 @@ func enemy_play_that_card(card_to_play_array : Array):
 	AltCards.set_node_variant(field_node_to_use, card_being_played, played_variant)
 	
 	match CardList.card_list[field_node_to_use.this_card_id].attribute:
-		"spell": #Spells are placed face up so they can insta-activate
-			field_node_to_use.this_card_flags.is_facedown = false
-		"trap": #Traps are always placed face down
-			field_node_to_use.this_card_flags.is_facedown = true
+		"spell": #Spells are placed face up so they can insta-activate, unless Anti-Spell Fragrance makes COM set them
+			field_node_to_use.this_card_flags.is_facedown = GAME_LOGIC.are_spells_slowed()
+			field_node_to_use.this_card_flags["set_turn"] = GAME_LOGIC.get_node("player_logic").turn_count
+		"trap": #Traps are always placed face down, except the continuous ones
+			field_node_to_use.this_card_flags.is_facedown = not CardList.is_continuous(field_node_to_use.this_card_id)
 		_: #Monsters will depend
 			if is_fusion_summon: #On fusion, force face up
 				field_node_to_use.this_card_flags.is_facedown = false
@@ -531,6 +720,12 @@ func enemy_play_that_card(card_to_play_array : Array):
 				
 				if GAME_LOGIC.is_revealed("enemy"): #Sword of Revealing Light: COM only summons face up
 					force_facedown = false
+				
+				#Light of Intervention: face up in defense position instead
+				if force_facedown == true and not GAME_LOGIC.can_set_monsters():
+					force_facedown = false
+					if field_node_to_use.this_card_flags.is_defense_position == false:
+						field_node_to_use.toggle_battle_position()
 				
 				if force_facedown == true:
 					field_node_to_use.this_card_flags.is_facedown = true
@@ -569,6 +764,21 @@ func enemy_play_that_card(card_to_play_array : Array):
 	
 	get_node("../effects").field_bonus(field_name)
 	
+	GAME_LOGIC.update_wheels() #the card that was on this slot may be gone
+	
+	#Curse of Darkness: equip used straight from the hand
+	if is_fusion_summon and typeof(result_of_fusion[1]) == TYPE_ARRAY:
+		yield(GAME_LOGIC.punish_activation("spell", "enemy"), "completed")
+	
+	#Adhesion Trap Hole
+	if kind_of_card == "monster":
+		var summon_trap = GAME_LOGIC.find_summon_trap(field_node_to_use)
+		if summon_trap != null:
+			yield(GAME_LOGIC.spring_summon_trap(summon_trap, field_node_to_use), "completed")
+	
+	if GAME_LOGIC.game_end_defined:
+		return
+	
 	#Update UI with the played card information, if card isn't facedown
 	if field_node_to_use.this_card_flags.is_facedown == false:
 		get_node("../../").update_user_interface(field_node_to_use)
@@ -584,6 +794,9 @@ func enemy_play_that_card(card_to_play_array : Array):
 		GAME_LOGIC.effect_activation(field_node_to_use, "on_summon")
 		yield(get_node("../effects"), "effect_fully_executed")
 	
+	if GAME_LOGIC.game_end_defined:
+		return
+	
 	#Move to enemy's next phase
 	enemy_main_phase()
 
@@ -593,6 +806,11 @@ func enemy_play_that_card(card_to_play_array : Array):
 func enemy_main_phase():
 	GAME_LOGIC.GAME_PHASE = "enemy_main_phase"
 	
+	#Nightmare Wheel: the monsters it holds can't attack or change position, so they are done for this turn
+	for monster in get_field_monsters_array("enemy"):
+		if GAME_LOGIC.is_held_by_wheel(monster):
+			monster.this_card_flags.has_battled = true
+	
 	var list_of_player_monsters = get_field_monsters_array("player") #returns already sorted by ATK
 	var list_of_COM_monsters = get_field_monsters_array("enemy") ##returns already sorted by ATK
 	
@@ -600,6 +818,8 @@ func enemy_main_phase():
 	if not GAME_LOGIC.is_attack_locked("enemy"):
 		#First check: for monsters that can Direct Attack and would Finish the Duel, or are very Strong and it's valuable to Direct Attack
 		for monster in list_of_COM_monsters:
+			if monster.this_card_flags.has_battled:
+				continue
 			if ((CardList.has_effect(monster.this_card_id, monster, 1, ["can_direct", "toon"])) if CardList.has_multiple_effects(monster.this_card_id, monster) else (CardList.card_list[monster.this_card_id].effect.size() > 1 and CardList.card_list[monster.this_card_id].effect[1] in ["can_direct", "toon"])):
 				var player_LP = int(get_node("../../user_interface/top_info_box/player_info/lifepoints").text)
 				var monster_atk_on_field = int(monster.get_node("card_design/monster_features/atk_def/atk").text)
@@ -828,7 +1048,7 @@ func on_death_fear(COM_monster : Node, player_monster : Node, atk_difference : i
 	
 	#If the battle damage wins the duel, the effect won't even happen
 	var damages_player : bool = player_monster.this_card_flags.is_defense_position == false or CardList.has_effect(COM_monster.this_card_id, COM_monster, 1, ["piercing"])
-	if CardList.has_effect(player_monster.this_card_id, player_monster, 1, ["no_damage"]) or GAME_LOGIC.waboku_protection:
+	if CardList.has_effect(player_monster.this_card_id, player_monster, 1, ["no_damage"]) or GAME_LOGIC.is_battle_damage_blocked("player"):
 		damages_player = false
 	if damages_player and atk_difference >= int(get_node("../../user_interface/top_info_box/player_info/lifepoints").text):
 		return 0.0
@@ -914,10 +1134,9 @@ func COM_try_to_attack_with_monster(COM_attacking_monster : Node, player_defendi
 	#Check for fear of Spelltraps, independent if it's battling a monster or direct attacking
 	var fear_of_spelltraps : float
 	var player_has_spelltrap = false
-	for i in range(5):
-		if get_node("../../duel_field/player_side_zones/spelltrap_" + String(i)).is_visible():
-			player_has_spelltrap = true
-			break
+	#Continuous traps are face up and don't react to attacks, and Royal Decree turns off the set ones
+	if count_set_spelltraps("player") > 0 and not GAME_LOGIC.is_continuous_active("royal_decree"):
+		player_has_spelltrap = true
 	if player_has_spelltrap:
 		if int(COM_attacking_monster.get_node("card_design/monster_features/atk_def/atk").text) >= 3000: fear_of_spelltraps = 0.6
 		elif int(COM_attacking_monster.get_node("card_design/monster_features/atk_def/atk").text) >= 2000: fear_of_spelltraps = 0.4
